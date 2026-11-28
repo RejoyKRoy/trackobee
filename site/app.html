@@ -41,7 +41,7 @@ input[type=number]{width:90px}
 .sub{margin:14px 0 6px;font-size:13px;font-weight:600}.det table{font-size:13px}.det .card{background:var(--card)}.info{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px;margin-bottom:6px}.info div{white-space:normal}.info small{color:var(--mut);display:block;font-size:11px}
 </style></head><body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="js/api.js?v=20261209a"></script>
+<script src="js/api.js?v=20261209b"></script>
 
 <header><h1>Track<span>obee</span></h1><b id="org"></b><span class="sp"></span><span id="who" class="m"></span><span id="role" class="b role"></span>
 <a href="docs.html" target="_blank" class="m">Docs</a><button onclick="logout()">Sign out</button></header>
@@ -342,11 +342,11 @@ function drawEvents(){const q=$("evq").value,ty=$("evtype").value,types=[...new 
  $("evn").textContent=rows.length>500?`${rows.length} events; the latest 500 are shown. Narrow the range or search.`:`${rows.length} event${rows.length==1?"":"s"}`}
 // ---- activity: time per application / website / page, per employee and computer
 let ACT=[];
-function drawActivity(){const q=$("aq").value,rows=ACT.filter(x=>x.seconds>=15&&qmatch(q,x.user,x.host)),SEP="\u0001";
+function drawActivity(){const q=$("aq").value,rows=ACT.filter(x=>(x.seconds>=15||restrHit(x.site)||restrHit(x.title))&&qmatch(q,x.user,x.host)),SEP="\u0001";
  const block=(id,field,limit,empty)=>{const m=new Map(),tot={};
   rows.forEach(x=>{const v=x[field];if(!v)return;const k=x.user+SEP+x.host+SEP+v;m.set(k,(m.get(k)||0)+x.seconds);const g=x.user+SEP+x.host;tot[g]=(tot[g]||0)+x.seconds});
   const seen={};const out=[...m.entries()].map(([k,sec])=>{const[u,h,v]=k.split(SEP);return{user:u,host:h,v,sec}}).sort((a,b)=>(usortkey(a.user)+a.host).localeCompare(usortkey(b.user)+b.host)||b.sec-a.sec)
-   .filter(r=>(seen[r.user+r.host]=(seen[r.user+r.host]||0)+1)<=limit&&r.sec>=30);
+   .filter(r=>{if(field!="app"&&restrHit(r.v))return true;return (seen[r.user+r.host]=(seen[r.user+r.host]||0)+1)<=limit&&r.sec>=30});
   $(id).innerHTML=grouped("ag_"+field,out,$("ag").value,5,r=>`<tr><td>${lbl(r.user,hostNick(r.host))}</td><td>${esc(HSER[r.host]||r.host)}</td><td>${esc(r.v)}${field!="app"?bang(r.v):""}</td><td>${dur(r.sec)}</td><td>${Math.round(100*r.sec/(tot[r.user+SEP+r.host]||1))}%</td></tr>`,a=>dur(a.reduce((t,x)=>t+x.sec,0)))||`<tr><td class="m">${empty}</td></tr>`};
  block("aapp","app",10,"No application data in this range.");block("asite","site",10,"No website data. Install the agent with the browser extension to see domains.");block("atitle","title",10,"No page titles in this range.");
  $("arestr").innerHTML=RHITS_RANGE.map(x=>`<tr><td>${lbl(x.user,unick(x.user,[...(UH[x.user]||[])]))}</td><td>${esc(hostNick(x.host)||x.host)}</td><td>${esc(x.site)}</td><td>${x.hits}</td><td>${dt(x.last)}</td></tr>`).join("")||'<tr><td colspan="5" class="m">No restricted site visits in this range.</td></tr>'}
