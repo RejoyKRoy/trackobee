@@ -69,7 +69,9 @@
   }
   var tries = 0;
   function poll() { if (paired || tries++ > 60) return; check(); setTimeout(poll, 5000); }
-  window.Trackobee = { unpair: function () { return agent("/unpair", {}).catch(function () {}); } };
+  // Lets your page learn which PC it is running on (agent must allow your origin): Trackobee.info().then(i => i.lan_ip / i.device_id).
+  // Send lan_ip (and your visitor's public ip) in the events API call for exact pairing when several PCs share one public IP.
+  window.Trackobee = { info: function () { return agent("/status"); }, unpair: function () { return agent("/unpair", {}).catch(function () {}); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", check); else check();
   setInterval(check, 10 * 60 * 1000);
 })();

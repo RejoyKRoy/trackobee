@@ -1,7 +1,7 @@
 // Trackobee events API: a website's backend reports "user X logged in / logged out" (and the user's public IP).
 //   POST https://<project>.supabase.co/functions/v1/tb-events
 //   Authorization: Bearer <organization API key>          (or header  x-api-key: <key>)
-//   { "event": "login" | "logout", "user": "priya", "name": "Priya S" (optional), "ip": "203.0.113.5", "host": "optional machine name, device_id, serial number or hardware UUID", "ts": optional unix seconds }
+//   { "event": "login" | "logout", "user": "priya", "name": "Priya S" (optional), "ip": "203.0.113.5", "lan_ip": "optional private IP, e.g. 192.168.1.20", "host": "optional machine name, device_id, serial number or hardware UUID", "ts": optional unix seconds }
 // JSON or form-encoded. Server-to-server: never put the API key in browser code.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -46,6 +46,7 @@ export async function handle(req: Request, admin: any): Promise<Response> {
     p_api_key: key, p_event: event, p_user: user, p_ip: text(pick(b, "ip", "ip_address", "client_ip"), 64) || null,
     p_host: text(pick(b, "host", "machine", "computer", "device_id", "device", "serial", "serial_number", "uuid"), 100) || null, p_ts: ts,
     p_name: text(pick(b, "name", "full_name", "display_name"), 80) || null,
+    p_lan_ip: text(pick(b, "lan_ip", "private_ip", "local_ip", "internal_ip"), 64) || null,
   });
   if (error) return json({ ok: false, error: "could not record the event" }, 500);
   if (data?.ok) return json(data);

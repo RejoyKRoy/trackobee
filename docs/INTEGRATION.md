@@ -185,6 +185,7 @@ Find the endpoint and your API key under **Install** (Admin only). Keep the key 
 | `user` | yes | `username`, `email`, `user_id`, `userid` | max 100 characters |
 | `name` | no | `full_name`, `display_name` | display name shown on the dashboard instead of `user` (max 80). Use it when `user` is an email. Only fills a missing name: a name set by an admin via rename is never overwritten |
 | `ip` | recommended | `ip_address`, `client_ip` | the user's **public** IP. Pairing needs it unless `host` is given. Must be a single address |
+| `lan_ip` | no | `private_ip`, `local_ip`, `internal_ip` | the PC's **private** (LAN) IP. With `ip`, pairs to the one active PC matching both, even when many PCs share one public IP (and no `host` is needed). A site on your internal network can send the visitor's private address as `lan_ip`; a public site can read it in the page with `Trackobee.info()` (embed script) and pass it to its backend |
 | `host` | no | `machine`, `computer` | the PC's machine name: exact pairing, even when many PCs share one public IP |
 | `ts` | no | `timestamp` | unix seconds (milliseconds also accepted); must be within the last 24 h and not more than 5 min ahead, else the server time is used |
 

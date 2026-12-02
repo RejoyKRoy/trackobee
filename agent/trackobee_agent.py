@@ -708,7 +708,8 @@ class H(BaseHTTPRequestHandler):
     def do_OPTIONS(self): self._send(204 if self._host_ok() and self._origin() else 403)
     def do_GET(self):
         if not self._host_ok(): return self._send(403)
-        if self.path == "/status": self._send(200, dict(agent="trackobee", version=VERSION, paired=bool(S["token"]), last_beat=load_state().get("last_beat")))
+        if self.path == "/status": self._send(200, dict(agent="trackobee", version=VERSION, paired=bool(S["token"]), last_beat=load_state().get("last_beat"),
+                                                                   lan_ip=_try(local_ip), device_id=_try(device_id)))      # CORS limits who can read this to the allowed origins
         else: self._send(404)
     def do_POST(self):
         if self.path == "/tab":          # from the Trackobee browser extension (a web page cannot forge a chrome-extension:// origin)
