@@ -16,7 +16,7 @@ import base64, collections, configparser, csv, datetime, functools, glob, hashli
 import runpy, sqlite3, ssl, struct, tempfile, textwrap, traceback, uuid, xml.etree.ElementTree, zlib  # noqa: F401
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "4.8"
+VERSION = "4.9"
 
 FROZEN = getattr(sys, "frozen", False)
 OSN = platform.system()
@@ -772,6 +772,7 @@ def win_uninstall():
 def _restart():
     """Re-launch ourselves (after a self-update). The new process retries the port while this one finishes exiting."""
     env = dict(os.environ, TB_RESTARTED="1")
+    env.pop("TB_LOADED", None)       # else the restarted frozen binary skips the update loader and runs its older bundled code
     args = [sys.executable] + ([] if FROZEN else [SELF]) + sys.argv[1:]
     if OSN == "Windows":
         subprocess.Popen(args, env=env, creationflags=0x00000008 | 0x00000200 | 0x08000000, close_fds=True); os._exit(0)
