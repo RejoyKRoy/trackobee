@@ -16,7 +16,7 @@ import base64, collections, configparser, csv, datetime, functools, glob, hashli
 import runpy, sqlite3, ssl, struct, tempfile, textwrap, traceback, uuid, xml.etree.ElementTree, zlib  # noqa: F401
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "4.7"
+VERSION = "4.8"
 
 FROZEN = getattr(sys, "frozen", False)
 OSN = platform.system()
@@ -551,7 +551,9 @@ def send_beat(host, osu, st, idle, evs, tok, extra=None):
             base = dict(p_agent_token=AGENT_TOKEN, p_host=host, p_ip=local_ip(), p_os_user=osu, p_state=st, p_idle=int(idle), p_token=tok, p_events=evs)
             full = dict(base, p_app=extra.get("app"), p_telemetry=extra.get("telemetry"), p_sys=extra.get("sys"), p_location=extra.get("location"))
             nt = dict(full); wt = dict(full, p_title=extra.get("title")); ws = dict(wt, p_site=extra.get("site")); full = dict(ws, p_acct=extra.get("acct"))
-            for payload in (full, ws, wt, nt, base):
+            did = _try(device_id)
+            chain = ((dict(full, p_device_id=did),) if did else ()) + (full, ws, wt, nt, base)      # p_device_id needs backend v16; older backends: drop it
+            for payload in chain:
                 rq = urllib.request.Request(INGEST, json.dumps(payload).encode(), {"Content-Type": "application/json", "apikey": APIKEY, "Authorization": "Bearer " + APIKEY})
                 try:
                     r = json.loads(urllib.request.urlopen(rq, timeout=15).read() or b"{}")
@@ -567,6 +569,27 @@ def send_beat(host, osu, st, idle, evs, tok, extra=None):
         return {}
 
 HOST, OSU = socket.gethostname(), getpass.getuser()
+
+def device_id():
+    """Stable per-computer ID (host names may repeat). Hardware UUID > serial > Linux machine-id > random; chosen once, then saved."""
+    d = load_state().get("device_id")
+    if d: return d
+    cand = None
+    try:
+        if OSN == "Linux":
+            for kind, v in (("uuid", _read("/sys/class/dmi/id/product_uuid")), ("serial", _read("/sys/class/dmi/id/product_serial")), ("mid", _read("/etc/machine-id"))):
+                if v and v.lower() not in _PLACEHOLDERS: cand = kind + ":" + v; break
+        elif OSN == "Windows":
+            out = sh(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                      "(Get-CimInstance Win32_ComputerSystemProduct).UUID; (Get-CimInstance Win32_BIOS).SerialNumber"], 30).split()
+            for kind, v in zip(("uuid", "serial"), out):
+                if v.lower() not in _PLACEHOLDERS and set(v) - set("0-Ff"): cand = kind + ":" + v; break
+        elif OSN == "Darwin":
+            m = re.search(r'"IOPlatformUUID" = "([^"]+)"', sh(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"], 5))
+            if m: cand = "uuid:" + m.group(1)
+    except Exception: cand = None
+    d = (cand or "rnd:" + uuid.uuid4().hex)[:100]
+    save_state(device_id=d); return d
 
 def _session_ending():
     """True when the OS session / machine is going down (a real logoff), False for a plain service restart."""
