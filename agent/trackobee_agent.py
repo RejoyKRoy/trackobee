@@ -16,7 +16,7 @@ import base64, collections, configparser, csv, datetime, functools, glob, hashli
 import runpy, sqlite3, ssl, struct, tempfile, textwrap, traceback, uuid, xml.etree.ElementTree, zlib  # noqa: F401
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "4.5"
+VERSION = "4.7"
 
 FROZEN = getattr(sys, "frozen", False)
 OSN = platform.system()
@@ -52,6 +52,47 @@ S = {"token": None, "user": None, "events": [], "sys": None, "sys_new": False, "
      "kwin": False, "restart": False, "ssid": (0, None), "tab": (0, None), "acct": (0, None)}
 L = threading.Lock()
 SRV = None
+
+# ------------------------------------------------------------------ individually switchable logs
+# Every data stream the agent reports can be turned on/off on its own. Presence itself (host, state, idle) is the heartbeat and always on.
+# Defaults (all on) <- "logs" object in org.json (admin / MDM default) <- ~/.trackobee/logs.json (local override, edited with --enable/--disable).
+# A policy set by an admin on the dashboard arrives in the heartbeat response ("logs", saved in state.json so it also applies right after a
+# restart). It can only switch streams OFF: a stream runs only if the admin policy AND the local setting both allow it.
+# Changes are picked up within one heartbeat, no restart needed.
+LOG_KEYS = {"sessions": "PC sign-in / sign-out and lock / unlock history", "website": "website login / logout pairing events",
+            "app": "foreground application name", "title": "browser page titles", "site": "browser tab domain (extension)",
+            "account": "browser account (extension)", "telemetry": "battery, uptime, memory, disk, Wi-Fi",
+            "inventory": "hardware / OS inventory", "location": "approximate IP based location"}
+LOGS_FILE = os.path.join(HOME_DIR, "logs.json")
+LOGS = {k: True for k in LOG_KEYS}
+
+def load_logs():
+    cfg = {k: True for k in LOG_KEYS}
+    for src in ((_B.get("logs") if isinstance(_B.get("logs"), dict) else {}), _try(lambda: json.load(open(LOGS_FILE)), {}) or {}):
+        for k, v in src.items():
+            if k in cfg: cfg[k] = bool(v)
+    pol = _try(lambda: load_state().get("log_policy"), None)
+    if isinstance(pol, dict):
+        for k, v in pol.items():
+            if k in cfg and v is False: cfg[k] = False
+    LOGS.update(cfg); return LOGS
+
+def log_on(k): return LOGS.get(k, True)
+
+def set_logs(names, on):
+    """CLI: --enable/--disable name[,name...] (or 'all')."""
+    names = list(LOG_KEYS) if names == ["all"] else names
+    bad = [n for n in names if n not in LOG_KEYS]
+    if bad: print("unknown log(s): %s. valid: %s" % (", ".join(bad), ", ".join(LOG_KEYS))); return 2
+    cur = _try(lambda: json.load(open(LOGS_FILE)), {}) or {}
+    cur.update({n: on for n in names})
+    os.makedirs(HOME_DIR, exist_ok=True)
+    with open(LOGS_FILE, "w") as f: json.dump(cur, f)
+    return 0
+
+def show_logs():
+    load_logs()
+    for k, d in LOG_KEYS.items(): print("%-10s %-4s %s" % (k, "ON" if LOGS[k] else "OFF", d))
 
 
 # ------------------------------------------------------------------ small helpers
@@ -498,6 +539,7 @@ def fetch_location():
 # ------------------------------------------------------------------ events + heartbeat
 def event(t, user=None):
     if t in ("login", "logoff"): S["acct"] = (0, None)       # a different person may sit down next
+    if not log_on("website" if t.startswith("crm_") else "sessions"): return
     with L: S["events"].append({"type": t, "ts": int(time.time()), **({"user": user} if user else {})})
 
 def send_beat(host, osu, st, idle, evs, tok, extra=None):
@@ -537,24 +579,30 @@ def goodbye(*_):
     try:
         if _session_ending():
             st, idle = state_idle()
-            with L: evs, tok = list(S["events"]) + [{"type": "logoff", "ts": int(time.time())}], S["token"]
+            load_logs()
+            with L: evs, tok = list(S["events"]) + ([{"type": "logoff", "ts": int(time.time())}] if log_on("sessions") else []), S["token"]
             send_beat(HOST, OSU, st, idle, evs, tok)
     finally:
         os._exit(0)
 
 def beat_loop():
     host, osu, last = HOST, OSU, None
+    load_logs()
     if time.time() - load_state().get("last_beat", 0) > 180: event("login")      # a restart / self-update is not a new sign-in
     while True:
+        load_logs()
         st, idle = state_idle()
         if last and st != last: event("lock" if st == "locked" else "unlock")
         last = st
-        app, title = foreground_info() if st == "active" else (None, None)
-        extra = {"app": app, "title": title, "site": browser_site(app), "acct": browser_account() if BROWSER_EXT else None, "telemetry": telemetry()}
+        app, title = foreground_info() if st == "active" and (log_on("app") or log_on("title")) else (None, None)
+        if not log_on("app"): app = None
+        if not log_on("title"): title = None
+        extra = {"app": app, "title": title, "site": browser_site(app) if log_on("site") else None,
+                 "acct": browser_account() if BROWSER_EXT and log_on("account") else None, "telemetry": telemetry() if log_on("telemetry") else None}
         with L:
             evs, tok = list(S["events"]), S["token"]
-            if S["sys_new"]: extra["sys"] = S["sys"]
-            if S["loc_new"]: extra["location"] = S["loc"]
+            if S["sys_new"] and log_on("inventory"): extra["sys"] = S["sys"]
+            if S["loc_new"] and log_on("location"): extra["location"] = S["loc"]
         r = send_beat(host, osu, st, idle, evs, tok, extra)
         if r:
             with L:
@@ -562,6 +610,7 @@ def beat_loop():
                 if "sys" in extra: S["sys_new"] = False
                 if "location" in extra: S["loc_new"] = False
             save_state(last_beat=int(time.time()))
+            if isinstance(r.get("logs"), dict) and r["logs"] != load_state().get("log_policy"): save_state(log_policy=r["logs"])      # admin policy
             if r.get("force_update") and check_update():     # admin asked for an immediate update check from the dashboard
                 S["restart"] = True
                 try: SRV.shutdown()
@@ -598,9 +647,11 @@ def maint_loop():
     while True:
         try:
             _import_user_env(); kwin_setup()
-            inv = collect_sys(); loc = fetch_location()
+            load_logs()
+            inv = collect_sys() if log_on("inventory") else None
+            loc = fetch_location() if log_on("location") else None      # no outside call at all while location is off
             with L:
-                S["sys"], S["sys_new"] = inv, True
+                if inv: S["sys"], S["sys_new"] = inv, True
                 if loc: S["loc"], S["loc_new"] = loc, True
         except Exception: pass
         end = time.time() + INVENTORY_EVERY
@@ -737,6 +788,10 @@ def _frozen_loader():
 if __name__ == "__main__":
     a = sys.argv[1:]
     if "--selftest" in a: print("ok"); sys.exit(0)
+    if "--logs" in a: show_logs(); sys.exit(0)
+    for flag, on in (("--enable", True), ("--disable", False)):
+        if flag in a:
+            i = a.index(flag); sys.exit(set_logs([x for x in ",".join(a[i + 1:]).split(",") if x] or ["?"], on) or show_logs() or 0)
     if _frozen_loader(): sys.exit(0)
     if OSN == "Windows" and FROZEN:
         if "--uninstall" in a: win_uninstall()

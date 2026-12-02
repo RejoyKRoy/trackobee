@@ -109,6 +109,9 @@
       const o = ok(await sb.from("tb_orgs").select("name,public_id,allowed_origins,event_retention_days,hb_retention_days").limit(1).maybeSingle());
       const s = ok(await sb.from("tb_org_secrets").select("agent_token,crm_secret,api_key").maybeSingle());
       return { ...o, agent_token: s && s.agent_token, crm_secret: s && s.crm_secret, api_key: s && s.api_key }; }
+    if (p === "/api/logpolicy") {                                  // admin: which data streams the agents may collect (missing = on)
+      if (method === "POST") return ok(await sb.rpc("tb_set_log_policy", { p_policy: body.policy || {} }));
+      const o = ok(await sb.from("tb_orgs").select("log_policy").limit(1).maybeSingle()); return (o && o.log_policy) || {}; }
     if (p === "/api/retention") { ok(await sb.rpc("tb_update_retention", { p_events: body.events, p_hb: body.hb })); return { ok: true }; }
     if ((m = p.match(/^\/api\/org\/rotate\/(agent|crm|api)$/))) { ok(await sb.rpc("tb_rotate_key", { p_what: m[1] })); return { ok: true }; }
     if (p === "/api/me/password") { const r = await sb.auth.signInWithPassword({ email: ME.email, password: body.old }); if (r.error) fail("current password is wrong");

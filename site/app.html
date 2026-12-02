@@ -173,6 +173,12 @@ input[type=number]{width:90px}
     <label>Activity data (reports) <input type="number" id="ret_h" min="3" max="90"> days</label>
     <button class="pri" onclick="saveRet()">Save</button><span class="msg" id="rmsg"></span></div></div>
  </div>
+ <div id="logbox">
+  <h2>Data collection</h2>
+  <div class="card pad"><p class="m" style="margin-top:0">Choose which data the agents on your computers collect. Turning one off stops new data being collected on every computer within about a minute (already stored history is kept until it expires under Data retention). Computer state (online / locked / idle) is always reported. Tell your employees what is collected.</p>
+   <div id="logs"></div>
+   <div class="bar"><button class="pri" onclick="saveLogs()">Save</button><span class="msg" id="lgmsg"></span></div></div>
+ </div>
  <h2>Content filter</h2>
  <div class="card pad">
   <p class="m" style="margin-top:0">Report who visits these sites (nothing is blocked — this is reporting only). Add a domain or a keyword, e.g. <code>facebook.com</code> or <code>whatsapp</code>; it matches anywhere in the site's domain or the page title the agent already records, e.g. <code>whatsapp</code> catches both the regular and Business web apps. Nothing is reported until you add it here.</p>
@@ -510,7 +516,7 @@ async function delUser(id){if(confirm("Delete this user?"))try{drawUsers(await a
 async function loadOrg(){ORG=await api("/api/org");$("on").value=ORG.name;$("orig").value=ORG.allowed_origins.split(",").join("\n");
  $("secrets").style.display=ORG.agent_token?"block":"none";$("retbox").style.display=ME.role=="admin"?"block":"none";
  $("at").textContent=ORG.agent_token||"";$("cs").textContent=ORG.crm_secret||"";$("ak").textContent=ORG.api_key||"";
- $("ret_e").value=ORG.event_retention_days;$("ret_h").value=ORG.hb_retention_days;$("on").disabled=ME.role!="admin"}
+ $("ret_e").value=ORG.event_retention_days;$("ret_h").value=ORG.hb_retention_days;$("on").disabled=ME.role!="admin";loadLogs()}
 function flash(id,text,good){const b=$(id);b.textContent=text;b.className="msg "+(good?"good":"err")}
 let RLIST=[];
 async function loadRestricted(){RLIST=await api("/api/restricted").catch(()=>[]);
@@ -520,6 +526,12 @@ async function addRestricted(){const v=$("rsnew").value.trim();if(!v)return;
  try{await api("/api/restricted","POST",{domain:v});$("rsnew").value="";flash("rsmsg","Added",1);loadRestricted()}catch(e){flash("rsmsg",e.message)}}
 async function delRestricted(id){if(!confirm("Stop reporting this site?"))return;await api("/api/restricted?id="+id,"DELETE");loadRestricted()}
 async function saveOrg(){try{await api("/api/org","POST",{name:$("on").value,allowed_origins:$("orig").value});flash("omsg","Saved",1)}catch(e){flash("omsg",e.message)}}
+const LOGDEF=[["sessions","PC sign-in / sign-out, lock / unlock history"],["website","Website login / logout pairing"],["app","Application in use (name)"],["title","Browser page titles"],["site","Browser website (extension)"],["account","Browser account (extension)"],["telemetry","Battery, uptime, memory, disk, Wi-Fi"],["inventory","Hardware / OS inventory (serial no., model ...)"],["location","Approximate location (from public IP)"]];
+async function loadLogs(){const box=$("logbox");box.style.display=ME.role=="admin"?"block":"none";if(ME.role!="admin")return;
+ const p=await api("/api/logpolicy").catch(()=>({}));
+ $("logs").innerHTML=LOGDEF.map(([k,t])=>`<label style="display:block;margin:6px 0"><input type="checkbox" data-k="${k}" ${p[k]===false?"":"checked"}> ${esc(t)}</label>`).join("")}
+async function saveLogs(){const policy={};document.querySelectorAll("#logs input[data-k]").forEach(c=>{policy[c.dataset.k]=c.checked});
+ try{await api("/api/logpolicy","POST",{policy});flash("lgmsg","Saved. Agents pick it up on their next check-in.",1)}catch(e){flash("lgmsg",e.message)}}
 async function saveRet(){try{await api("/api/retention","POST",{events:+$("ret_e").value,hb:+$("ret_h").value});flash("rmsg","Saved",1)}catch(e){flash("rmsg",e.message)}}
 async function rot(w){const warn={agent:"Installed agents stop reporting until reinstalled.",api:"Your backend must be updated with the new key.",crm:"Your backend must be updated with the new secret."}[w];
  if(!confirm("Rotate this key? "+warn))return;await api("/api/org/rotate/"+w,"POST",{});loadOrg()}
