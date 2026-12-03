@@ -11,6 +11,8 @@ import datetime, pathlib, re, sys
 
 DEFAULT = "https://rejoykroy.github.io/trackobee"
 site, url, md = pathlib.Path(sys.argv[1]), sys.argv[2].rstrip("/"), pathlib.Path(sys.argv[3])
+_m = re.match(r"(https?://[^/]+)(.*)$", url)
+if _m: url = _m.group(1).lower() + _m.group(2)          # host names are case-insensitive: keep the canonical address lower-case
 
 try:
     import markdown
