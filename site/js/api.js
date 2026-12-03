@@ -3,6 +3,17 @@
   let cfg, sb, ME = null, ORG_ID = null, USERS = [], DEVC = null, DEVT = 0;
   const fail = (e) => { throw new Error(String((e && e.message) || e || "Request failed").replace(/^Error:\s*/, "")); };
   const ok = (r) => { if (r.error) fail(r.error); return r.data; };
+  // The API returns at most 1000 rows per request. The usage lists (one row per employee, application, site or page title) easily exceed that,
+  // and are ordered by employee, so without paging the employees at the end of the alphabet silently got no data. Fetch every page.
+  async function rpcAll(name, args) {
+    const out = [];
+    for (let off = 0; off < 500000; off += 1000) {
+      const r = await sb.rpc(name, args).range(off, off + 999);
+      if (r.error) return { error: r.error, data: out };
+      out.push(...r.data); if (r.data.length < 1000) break;
+    }
+    return { data: out };
+  }
   const dayRange = (d) => { const s = new Date(d + "T00:00:00"); return [Math.floor(s / 1000), Math.floor(s / 1000) + 86400]; };
   const siteUrl = () => (cfg.siteUrl || new URL(".", location.href).href).replace(/\/$/, "");
 
@@ -62,16 +73,16 @@
       return out; }
     if (p === "/api/checkins") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];     // first working moment of each day
       const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC";
-      const r = await sb.rpc("tb_day_checkins", { p_start: a, p_end: b, p_tz: tz }); if (r.error) return [];
+      const r = await rpcAll("tb_day_checkins", { p_start: a, p_end: b, p_tz: tz }); if (r.error) { console.warn("tb_day_checkins", r.error); return []; }
       return r.data.map(x => ({ day: x.day, user: x.usr, host: x.host, checkin: x.checkin, lastwork: x.lastwork })); }
     if (p === "/api/activity") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];
-      const r = await sb.rpc("tb_activity_usage", { p_start: a, p_end: b }); if (r.error) return [];
+      const r = await rpcAll("tb_activity_usage", { p_start: a, p_end: b }); if (r.error) { console.warn("tb_activity_usage", r.error); return []; }
       return r.data.map(x => ({ user: x.usr, host: x.host, app: x.app, site: x.site, title: x.title, seconds: x.seconds })); }
     if (p === "/api/work") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];
       const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC";
-      return ok(await sb.rpc("tb_work_summary", { p_start: a, p_end: b, p_tz: tz })).map(r => ({ day: r.day, user: r.usr, hosts: r.hosts || [], worked: r.worked, away: r.away, locked: r.locked, first: r.first_ts, last: r.last_ts })); }
+      return ok(await rpcAll("tb_work_summary", { p_start: a, p_end: b, p_tz: tz })).map(r => ({ day: r.day, user: r.usr, hosts: r.hosts || [], worked: r.worked, away: r.away, locked: r.locked, first: r.first_ts, last: r.last_ts })); }
     if (p === "/api/apps") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];
-      return ok(await sb.rpc("tb_app_usage", { p_start: a, p_end: b })).map(r => ({ user: r.usr, app: r.app, seconds: r.seconds })); }
+      return ok(await rpcAll("tb_app_usage", { p_start: a, p_end: b })).map(r => ({ user: r.usr, app: r.app, seconds: r.seconds })); }
     if (p === "/api/nicks") {                                    // nicknames per computer (serial number)
       if (method === "POST") ok(await sb.rpc("tb_set_nickname", { p_key: body.key, p_name: body.name || "" }));
       const r = await sb.from("tb_nicknames").select("key,name"); if (r.error) return {};
@@ -80,10 +91,10 @@
       const r = await sb.from("tb_people").select("usr,name,first_seen"); if (r.error) return {};      // older database: no renames yet
       const m = {}; r.data.forEach(x => { m[x.usr] = { name: x.name, first: x.first_seen }; }); return m; }
     if (p === "/api/sites") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];
-      const r = await sb.rpc("tb_site_usage", { p_start: a, p_end: b }); if (r.error) return [];      // older database: no website data yet
+      const r = await rpcAll("tb_site_usage", { p_start: a, p_end: b }); if (r.error) { console.warn("tb_site_usage", r.error); return []; }      // older database: no website data yet
       return r.data.map(x => ({ user: x.usr, site: x.site, seconds: x.seconds })); }
     if (p === "/api/titles") { const a = dayRange(q.get("from"))[0], b = dayRange(q.get("to") || q.get("from"))[1];
-      const r = await sb.rpc("tb_title_usage", { p_start: a, p_end: b }); if (r.error) return [];      // older database: no page titles yet
+      const r = await rpcAll("tb_title_usage", { p_start: a, p_end: b }); if (r.error) { console.warn("tb_title_usage", r.error); return []; }      // older database: no page titles yet
       return r.data.map(x => ({ user: x.usr, app: x.app, title: x.title, seconds: x.seconds })); }
     if (p === "/api/devices") {                                     // inventory + each computer's current facility
       const [devs, live] = await Promise.all([sb.from("tb_devices").select("*").order("host"), sb.rpc("tb_live_status")]);

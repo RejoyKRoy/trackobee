@@ -6,7 +6,7 @@ Backend = **Supabase** (Postgres with row-level security and two small Edge Func
 
 - Live site: <https://rejoykroy.github.io/trackobee/>
 - Full documentation (install, every API, data model, troubleshooting): [docs/INTEGRATION.md](docs/INTEGRATION.md), also published at `/docs.html`
-- Current versions: agent **4.9**, browser extension **1.1**, database schema **v18**
+- Current versions: agent **4.9**, browser extension **1.1**, database schema **v19**
 
 ```
 website backend ──login/logout──► tb-events API ─┐
@@ -60,7 +60,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 2. **Apply schema and functions.** Either use CI (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF`) or locally:
    ```bash
    supabase link --project-ref <ref>
-   supabase db push                                   # migrations v1 to v18, idempotent
+   supabase db push                                   # migrations v1 to v19, idempotent
    supabase functions deploy tb-manage-users
    supabase functions deploy tb-events --no-verify-jwt
    ```
@@ -79,7 +79,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 
 | Path | What |
 |---|---|
-| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`), v1 to v18 |
+| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`), v1 to v19 |
 | `supabase/functions/tb-events/` | public events API (authenticates with the organization API key) |
 | `supabase/functions/tb-manage-users/` | create / delete users, reset passwords, create workspaces (JWT-verified) |
 | `site/` | static website: landing page, sign-up, sign-in, dashboard, owner console, docs, `embed.js`, installer generator, browser extension |

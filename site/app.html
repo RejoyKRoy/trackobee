@@ -43,7 +43,7 @@ input[type=number]{width:90px}
 .sub{margin:14px 0 6px;font-size:13px;font-weight:600}.det table{font-size:13px}.det .card{background:var(--card)}.info{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px;margin-bottom:6px}.info div{white-space:normal}.info small{color:var(--mut);display:block;font-size:11px}
 </style></head><body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="js/api.js?v=20261209b"></script>
+<script src="js/api.js?v=20261213a"></script>
 
 <header><h1>Track<span>obee</span></h1><b id="org"></b><span class="sp"></span><span id="who" class="m"></span><span id="role" class="b role"></span>
 <a href="docs.html" target="_blank" class="m">Docs</a><button onclick="logout()">Sign out</button></header>
@@ -320,7 +320,7 @@ async function fillDetail(d){const out=d.querySelector(".dout"),u=MAIN[d.dataset
   ${SI.length?`<div class="sub">Websites (domains, from the browser extension)</div>
   <div class="card"><table><tbody>${SI.map(x=>`<tr><td>${esc(x.site)}</td><td>${dur(x.seconds)}</td><td>${Math.round(100*x.seconds/(totS||1))}%</td></tr>`).join("")}</tbody></table></div>`:""}
   <div class="sub">Pages (browser page titles)</div>
-  <div class="card"><table><tbody>${T.map(x=>`<tr><td>${esc(x.title)}</td><td class="m">${esc(x.app||"")}</td><td>${dur(x.seconds)}</td><td>${Math.round(100*x.seconds/(totT||1))}%</td></tr>`).join("")||'<tr><td class="m">No browser activity (needs agent 4.2 or newer).</td></tr>'}</tbody></table></div>
+  <div class="card"><table><tbody>${T.map(x=>`<tr><td>${esc(x.title)}</td><td class="m">${esc(x.app||"")}</td><td>${dur(x.seconds)}</td><td>${Math.round(100*x.seconds/(totT||1))}%</td></tr>`).join("")||'<tr><td class="m">No page titles in this range. Titles shorter than 30 s are hidden; they are collected on Windows, KDE and X11 Linux, not macOS or GNOME-Wayland.</td></tr>'}</tbody></table></div>
   <div class="sub">Sign-in / sign-out and status history · ${E.length} event${E.length==1?"":"s"}${E.length>300?" (latest 300 shown)":""}</div>
   <div class="card" style="max-height:340px"><table><thead><tr><th>Time</th><th>Event</th><th>Computer</th><th>Detail</th></tr></thead><tbody>${E.slice(0,300).map(x=>`<tr><td>${dt(x.ts)}</td><td class="ev-${esc(x.type)}">${esc(EVL[x.type]||x.type)}</td><td>${esc(x.host||"")}</td><td>${esc(x.detail||"")}</td></tr>`).join("")||'<tr><td class="m">No events in this range.</td></tr>'}</tbody></table></div>`;
  }catch(e){out.textContent=e.message}}

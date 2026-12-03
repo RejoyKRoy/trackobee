@@ -1,6 +1,6 @@
 # Trackobee documentation
 
-Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 4.9**, **browser extension 1.1** and **database schema v18**.
+Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 4.9**, **browser extension 1.1** and **database schema v19**.
 
 **Contents**
 
@@ -514,7 +514,7 @@ The **platform owner** (a separate role with no workspace) manages workspaces: a
 ## 13. Self-hosting and deployment
 
 1. **Supabase project.** Authentication, Providers, Email: set minimum password length **10**. Database, Extensions: enable **pg_cron**.
-2. **Schema and functions**: `supabase link --project-ref <ref>`, then `supabase db push` (applies migrations v1 to v18 in order; they are idempotent) and `supabase functions deploy tb-manage-users` and `supabase functions deploy tb-events --no-verify-jwt`.
+2. **Schema and functions**: `supabase link --project-ref <ref>`, then `supabase db push` (applies migrations v1 to v19 in order; they are idempotent) and `supabase functions deploy tb-manage-users` and `supabase functions deploy tb-events --no-verify-jwt`.
 3. **Owner login**: Authentication, Users, add a user, then in the SQL editor `select tb_make_owner('you@example.com');`
 4. **Site**: GitHub repository variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` (both public values), optional `SITE_URL`. Settings, Pages, Source: *GitHub Actions*. Push to `main`. The site is then served at `https://<owner>.github.io/<repo>/`; set `SITE_URL` if you use a custom domain, so canonical links, the sitemap and the agents' download address use it.
 5. **Automatic migrations from CI**: variable `SUPABASE_PROJECT_REF` and secrets `SUPABASE_ACCESS_TOKEN` (create at supabase.com/dashboard/account/tokens) and `SUPABASE_DB_PASSWORD`. Without the secrets the database job fails (the site still publishes).
@@ -528,6 +528,7 @@ The workflow (`.github/workflows/deploy.yml`) applies migrations, deploys the fu
 | Installer says no report reached the server | The PC must reach the site URL and `*.supabase.co` over HTTPS. Check proxy or firewall. Windows: `%USERPROFILE%\.trackobee\state.json`; Linux: `journalctl --user -u trackobee`. |
 | Computer shows **Offline** | No heartbeat for 50 seconds: PC off, asleep, no internet, or the agent stopped. |
 | **Away** or **Locked** while the person works | Idle detection per OS, section 15. On Linux/Wayland desktops idle is estimated from input interrupts; USB-only input on some systems may be missed. |
+| Page titles empty under every employee | Titles are collected on Windows, Linux KDE and Linux X11, not on macOS or GNOME-Wayland. Titles under 30 seconds are hidden. If only some employees are empty, update the site and apply migration v19 (see the changelog). |
 | Application column empty | Windows and macOS: should always work. Linux: KDE Wayland and X11 are supported; GNOME on Wayland does not expose the active window to other programs. |
 | Serial number empty on Linux | Re-run the installer and enter your sudo password when asked, or write `{"serial_number":"..."}` into `~/.trackobee/extra.json`. |
 | Computer shows **Unmapped** | Facilities are matched by network segment. Click the employee on the Dashboard to see the computer's Local IP, then add that segment, for example `192.168.6.0/24`. A single IP like `192.168.6.5` only matches that one computer. The Facilities tab suggests segments for every unmapped computer, or move the computer by hand with the Facility drop-down. |
@@ -564,6 +565,7 @@ Newest first. Agent versions are in `agent/trackobee_agent.py` (`VERSION`); data
 
 | Release | What changed |
 |---|---|
+| **Schema v19, dashboard** | Fix: page titles, websites, applications and activity were empty for most employees once an organization produced more than 1000 rows in the chosen range (the API returns at most 1000 rows per request and the dashboard did not page). The dashboard now fetches every page; v19 gives those lists a stable order. |
 | **Agent 4.9** | A second self-update no longer falls back to the bundled code in packaged binaries. |
 | **Schema v18** | Fixes the events API regression from v16 (ambiguous `tb_website_event`). |
 | **Schema v17** | Website logins pair by **public IP + private (LAN) IP**, so many PCs behind one public IP are told apart. `lan_ip` accepted by the events API and `embed.js`. |
