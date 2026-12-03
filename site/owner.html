@@ -16,7 +16,7 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#111;font-weight:60
 .b{padding:2px 8px;border-radius:10px;font-size:12px;color:#fff}.on{background:#2e7d32}.off{background:#9e9e9e}.err{color:#c62828;font-size:13px;margin-top:6px}
 </style></head><body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="js/api.js?v=20261213a"></script>
+<script src="js/api.js?v=20261215a"></script>
 
 <header><h1>Track<span>obee</span> <span class="m" style="color:var(--mut)">owner</span></h1><span class="sp"></span><span id="who" class="m"></span><button onclick="logout()">Sign out</button></header>
 <main>
@@ -27,7 +27,13 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#111;font-weight:60
 <h2>Pending workspace requests <span id="rc" class="m"></span></h2>
 <div class="card"><table><thead><tr><th>Organization</th><th>Requester</th><th>Email</th><th>Requested</th><th></th></tr></thead><tbody id="rq"></tbody></table></div>
 <h2>Workspaces</h2>
-<div class="card"><table><thead><tr><th>Name</th><th>Admin</th><th>Users</th><th>Machines (24h)</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="og"></tbody></table></div>
+<div class="card"><table><thead><tr><th>Name</th><th>Admin</th><th>Users</th><th>Machines (24h)</th><th>Licence</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody id="og"></tbody></table></div>
+<div id="licform" class="card pad" style="display:none;margin-top:12px"><b id="lftitle"></b>
+ <div class="bar" style="margin-top:8px"><label>Plan <select id="lfplan" onchange="lfsync()"><option value="trial">Free trial</option><option value="per_pc">Per PC (one-time, per computer)</option><option value="unlimited">Unlimited devices</option></select></label>
+  <label id="lfseatsw">Licensed PCs <input id="lfseats" type="number" min="1" style="width:90px"></label>
+  <label id="lfdaysw">Extend trial by (days) <input id="lfdays" type="number" min="0" style="width:90px" placeholder="0"></label>
+  <label>Note <input id="lfnote" maxlength="200" placeholder="e.g. paid via WhatsApp, invoice no." style="min-width:260px"></label>
+  <button class="pri" onclick="lfsave()">Save licence</button><button onclick="$('licform').style.display='none'">Cancel</button></div><div class="err" id="lferr"></div></div>
 <h2>Create a workspace manually</h2>
 <div class="card pad"><div class="bar"><input id="o" placeholder="Organization"><input id="n" placeholder="Admin name"><input id="e" type="email" placeholder="Admin email"><input id="p" placeholder="Temporary password (10+)">
 <button class="pri" onclick="create()">Create</button></div><div class="err" id="err"></div></div>
@@ -36,12 +42,22 @@ button.pri{background:var(--ac);border-color:var(--ac);color:#111;font-weight:60
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dt=s=>new Date(s*1000).toLocaleString();
 const api=(...a)=>TB.api(...a);
-function draw(d){$("appr").checked=!!(d.settings&&d.settings.require_approval);$("rc").textContent=d.requests.length?"("+d.requests.length+")":"";
+function draw(d){ORGS={};d.orgs.forEach(o=>ORGS[o.id]=o);$("appr").checked=!!(d.settings&&d.settings.require_approval);$("rc").textContent=d.requests.length?"("+d.requests.length+")":"";
  $("rq").innerHTML=d.requests.map(r=>`<tr><td>${esc(r.org)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${dt(r.created)}</td>
  <td><button class="pri" onclick="act(${+r.id},'approve')">Approve</button> <button onclick="act(${+r.id},'reject')">Reject</button></td></tr>`).join("")||'<tr><td class="m">No pending requests.</td></tr>';
- $("og").innerHTML=d.orgs.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.admin)}</td><td>${o.users}</td><td>${o.machines_24h}</td>
+ $("og").innerHTML=d.orgs.map(o=>`<tr><td>${esc(o.name)}</td><td>${esc(o.admin)}</td><td>${o.users}</td><td>${o.machines_24h}</td><td>${licCell(o.license)}</td>
  <td><span class="b ${o.active?"on":"off"}">${o.active?"Active":"Suspended"}</span></td><td>${dt(o.created)}</td>
- <td><button onclick="toggle('${esc(o.id)}',${o.active?0:1})">${o.active?"Suspend":"Activate"}</button> <button onclick="del('${esc(o.id)}','${esc(o.name).replace(/'/g,"")}')">Delete</button></td></tr>`).join("")||'<tr><td class="m">No workspaces yet.</td></tr>'}
+ <td><button onclick="lic('${esc(o.id)}')">Licence</button> <button onclick="toggle('${esc(o.id)}',${o.active?0:1})">${o.active?"Suspend":"Activate"}</button> <button onclick="del('${esc(o.id)}','${esc(o.name).replace(/'/g,"")}')">Delete</button></td></tr>`).join("")||'<tr><td class="m">No workspaces yet.</td></tr>'}
+const PLAN={trial:"Free trial",per_pc:"Per PC",unlimited:"Unlimited"};
+let ORGS={};
+function licCell(l){if(!l)return '<span class="m">n/a</span>';
+ const st={trial:`Trial, ${l.days_left}d left`,expired:"Trial expired",licensed:PLAN[l.plan],seats_full:"Seats full"}[l.state]||l.state;
+ const col=l.state=="expired"?"#c62828":l.state=="seats_full"?"#ef6c00":l.state=="trial"?"#b07d00":"#2e7d32";
+ return `<span style="color:${col};font-weight:600">${esc(st)}</span>`+(l.plan=="per_pc"?`<div class="m">${l.seats_used}/${l.seats} PCs</div>`:l.plan=="unlimited"?`<div class="m">${l.seats_used} PCs</div>`:"")+(l.note?`<div class="m" title="${esc(l.note)}">${esc(l.note.slice(0,28))}${l.note.length>28?"…":""}</div>`:"")}
+function lfsync(){const p=$("lfplan").value;$("lfseatsw").style.display=p=="per_pc"?"":"none";$("lfdaysw").style.display=p=="trial"?"":"none"}
+function lic(id){const o=ORGS[id],l=o.license||{};$("licform").dataset.id=id;$("lftitle").textContent="Licence for "+o.name;$("lfplan").value=l.plan||"trial";$("lfseats").value=l.seats||"";$("lfdays").value="";$("lfnote").value=l.note||"";$("lferr").textContent="";lfsync();$("licform").style.display="block";$("licform").scrollIntoView({behavior:"smooth",block:"center"})}
+async function lfsave(){$("lferr").textContent="";const p=$("lfplan").value;try{
+ draw(await api(`/api/owner/orgs/${$("licform").dataset.id}/license`,"POST",{plan:p,seats:p=="per_pc"?+$("lfseats").value:null,trial_days:p=="trial"&&$("lfdays").value!==""?+$("lfdays").value:null,note:$("lfnote").value}));$("licform").style.display="none"}catch(e){$("lferr").textContent=e.message}}
 async function load(){draw(await api("/api/owner/summary"))}
 async function setApproval(v){try{draw(await api("/api/owner/settings","POST",{require_approval:v}))}catch(e){alert(e.message);load()}}
 async function act(id,a){try{draw(await api(`/api/owner/requests/${id}/${a}`,"POST",{}))}catch(e){alert(e.message)}}

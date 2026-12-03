@@ -38,15 +38,20 @@ code{background:var(--line);padding:1px 5px;border-radius:4px;font-size:12px;wor
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .ev-login,.ev-online{color:#2e7d32}.ev-logoff,.ev-offline{color:#9e9e9e}.ev-lock,.ev-unlock{color:#546e7a}.ev-crm_login{color:#1565c0;font-weight:600}.ev-crm_logout{color:#8e24aa;font-weight:600}
 input[type=number]{width:90px}
+.lic{display:none;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.lic.li{background:rgba(245,179,1,.12)}.lic.lw{background:rgba(245,140,1,.2)}.lic.lb{background:rgba(198,40,40,.18)}
+.lic .licbtn{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+a.btn{display:inline-block;padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none;font-weight:600}a.btn.pri{background:var(--ac);border-color:var(--ac);color:#111}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}.tile{padding:12px 14px}.tile b{display:block;font-size:26px}.tile span{color:var(--mut);font-size:12px}
 #live tr.mr{cursor:pointer}#live tr.mr:hover{background:var(--bg)}#live tr.det>td{white-space:normal;background:var(--bg);padding:14px}.chev{display:inline-block;width:14px;color:var(--mut);transition:transform .15s}tr.open .chev{transform:rotate(90deg)}
 .sub{margin:14px 0 6px;font-size:13px;font-weight:600}.det table{font-size:13px}.det .card{background:var(--card)}.info{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px;margin-bottom:6px}.info div{white-space:normal}.info small{color:var(--mut);display:block;font-size:11px}
 </style></head><body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="js/api.js?v=20261213a"></script>
+<script src="js/api.js?v=20261215a"></script>
 
 <header><h1>Track<span>obee</span></h1><b id="org"></b><span class="sp"></span><span id="who" class="m"></span><span id="role" class="b role"></span>
 <a href="docs.html" target="_blank" class="m">Docs</a><button onclick="logout()">Sign out</button></header>
+<div id="licbanner" role="status"></div>
 <nav id="nav"></nav>
 <main>
 <section id="s-dash">
@@ -163,6 +168,8 @@ input[type=number]{width:90px}
 </section>
 
 <section id="s-set">
+ <h2>Licence</h2>
+ <div class="card pad" id="licbox"><span class="m">Loading…</span></div>
  <h2>Organization</h2>
  <div class="card pad"><div class="bar"><input id="on" placeholder="Organization name" style="min-width:260px"><button onclick="saveOrg()">Save name</button></div>
   <p class="m" style="margin-bottom:4px">Website origins allowed to talk to the agent (one per line), e.g. <code>https://your-website.com</code></p>
@@ -209,7 +216,28 @@ let ME,LIVE=[],DEP,ORG,timer,TODAY={},tick=0,PEOPLE={},NICKS={},HKEY={},HSER={},
 function show(id){document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.id=="s-"+id));
  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.id==id));
  if(id=="ev")loadEvents();if(id=="act")loadActivity();if(id=="dep")loadDeploy();if(id=="usr")loadUsers();if(id=="set"){loadOrg();loadRestricted()}if(id=="fac")loadFac();if(id=="rep")loadReport();if(id=="dev")loadDevices()}
+// ---- licence: trial countdown, expired notice, seat usage
+const LICPLAN={trial:"Free trial",per_pc:"Per-PC licence",unlimited:"Unlimited devices"};
+function licHtml(L){const s=TB.sales(`Hi DigiCloak, I'd like to buy Trackobee licences for "${ME.org}".`);
+ const btn=`<a class="btn pri" href="${esc(s.whatsapp)}" target="_blank" rel="noopener">WhatsApp to buy or extend</a> <a class="btn" href="${esc(s.page)}#pricing" target="_blank" rel="noopener">Pricing</a>`;
+ if(L.state=="trial")return{cls:L.days_left<=3?"lw":"li",msg:`<b>Free trial:</b> ${L.days_left} day${L.days_left==1?"":"s"} left (ends ${new Date(L.trial_ends*1000).toLocaleDateString()}). All features are included.`,btn};
+ if(L.state=="expired")return{cls:"lb",msg:`<b>Your free trial has ended.</b> Computers have stopped reporting. Your existing data is kept and you can still view and export it. Buy a licence to resume.`,btn};
+ if(L.state=="seats_full")return{cls:"lw",msg:`<b>All ${L.seats} licensed PCs are in use.</b> Additional computers cannot report until you add PCs. A PC frees its seat after 30 days without reporting.`,btn};
+ return null}
+async function loadLicense(){let L=null;try{L=await api("/api/license")}catch(e){}
+ if(!L){$("licbanner").style.display="none";$("licbox").innerHTML='<span class="m">Licensing is not enabled on this database.</span>';return}
+ const h=licHtml(L),b=$("licbanner");
+ if(h&&ME.role!="read_only"){b.className="lic "+h.cls;b.innerHTML=`<span>${h.msg}</span><span class="licbtn">${h.btn}</span>`;b.style.display="flex"}else if(h){b.className="lic "+h.cls;b.innerHTML=`<span>${h.msg.replace(/Buy a licence to resume\./,"Ask your administrator to renew.")}</span>`;b.style.display="flex"}else b.style.display="none";
+ const rows=[["Plan",LICPLAN[L.plan]||L.plan]];
+ if(L.plan=="trial")rows.push(["Trial ends",new Date(L.trial_ends*1000).toLocaleString()+` (${L.days_left} day${L.days_left==1?"":"s"} left)`]);
+ if(L.plan=="per_pc")rows.push(["Licensed PCs",`${L.seats_used} of ${L.seats} in use (a PC counts while it reported in the last 30 days)`]);
+ if(L.plan=="unlimited")rows.push(["Computers reporting",`${L.seats_used} (no limit)`]);
+ if(L.note)rows.push(["Note",esc(L.note)]);
+ const s=TB.sales(`Hi DigiCloak, I'd like to buy Trackobee licences for "${ME.org}".`);
+ $("licbox").innerHTML=`<table><tbody>${rows.map(([k,v])=>`<tr><td class="m" style="width:180px">${k}</td><td>${v}</td></tr>`).join("")}</tbody></table>
+  <div class="bar" style="margin-top:10px"><a class="btn pri" href="${esc(s.whatsapp)}" target="_blank" rel="noopener">WhatsApp to buy or extend</a><a class="btn" href="${esc(s.page)}#pricing" target="_blank" rel="noopener">See pricing</a></div>`}
 async function init(){await TB.init();ME=await api("/api/me");if(ME.role=="owner"){location.href="owner.html";return}
+ loadLicense();
  $("org").textContent=ME.org;$("who").textContent=ME.name;$("role").textContent=RL[ME.role];
  const tabs=[["dash","Dashboard"],["ev","Events"],["act","Activity"],["rep","Reports"],["dev","Devices"],["fac","Facilities"]];
  if(ME.role!="read_only")tabs.push(["dep","Install & API"]);

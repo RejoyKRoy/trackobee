@@ -140,6 +140,9 @@
     if (p === "/api/owner/summary") return ownerSummary();
     if (p === "/api/owner/settings") { ok(await sb.rpc("tb_owner_set_setting", { p_key: "require_approval", p_value: !!body.require_approval })); return ownerSummary(); }
     if ((m = p.match(/^\/api\/owner\/requests\/(\d+)\/(approve|reject)$/))) { ok(await sb.rpc(m[2] === "approve" ? "tb_approve_request" : "tb_reject_request", { p_id: Number(m[1]) })); return ownerSummary(); }
+    if (p === "/api/license") { const r = await sb.rpc("tb_license_status"); return r.error ? null : r.data; }                   // null on a database older than v20
+    if ((m = p.match(/^\/api\/owner\/orgs\/([0-9a-f-]{36})\/license$/)) && method === "POST") {
+      ok(await sb.rpc("tb_owner_set_license", { p_org: m[1], p_plan: body.plan, p_seats: body.seats ?? null, p_trial_days: body.trial_days ?? null, p_note: body.note ?? null })); return ownerSummary(); }
     if (p === "/api/owner/orgs" && method === "POST") { await fn({ action: "create_workspace", org: body.org, name: body.name, email: body.email, password: body.password }); return ownerSummary(); }
     if ((m = p.match(/^\/api\/owner\/orgs\/([0-9a-f-]{36})$/))) {
       if (method === "DELETE") ok(await sb.rpc("tb_owner_delete_org", { p_org: m[1] })); else ok(await sb.rpc("tb_owner_set_active", { p_org: m[1], p_active: !!body.active }));
@@ -179,6 +182,9 @@
     publicSettings: async () => { const r = await sb.rpc("tb_public_settings"); return r.error ? { require_approval: false } : r.data; },
     claim: async () => ok(await sb.rpc("tb_claim_workspace")),
     sb: () => sb, cfg: () => cfg,
+    // where "buy / extend" buttons lead: a WhatsApp chat (digits only, with country code) and the product page. Override in config.json.
+    sales: (about) => { const c = cfg || {}, n = String(c.salesWhatsApp || "919944058249").replace(/\D/g, "");
+      return { whatsapp: `https://wa.me/${n}?text=` + encodeURIComponent(about || "Hi, I'd like to talk about Trackobee licences."), page: c.salesUrl || "https://digicloak.in/trackobee/" }; },
     signIn: async (email, password) => ok(await sb.auth.signInWithPassword({ email, password })),
     signOut: async () => { await sb.auth.signOut(); },
     signUp: async (email, password, meta) => ok(await sb.auth.signUp({ email, password, options: { data: meta || {} } })),

@@ -6,7 +6,7 @@ Backend = **Supabase** (Postgres with row-level security and two small Edge Func
 
 - Live site: <https://rejoykroy.github.io/trackobee/>
 - Full documentation (install, every API, data model, troubleshooting): [docs/INTEGRATION.md](docs/INTEGRATION.md), also published at `/docs.html`
-- Current versions: agent **4.9**, browser extension **1.1**, database schema **v19**
+- Current versions: agent **4.9**, browser extension **1.1**, database schema **v20**
 
 ```
 website backend ──login/logout──► tb-events API ─┐
@@ -28,6 +28,7 @@ website page (embed.js, optional) ► local agent ─┘            owner/admin 
 | **Privacy controls** | Switch each data stream (sessions, apps, page titles, site, account, telemetry, inventory, location) off for the whole workspace, or locally with `--disable`. Configurable retention, minimum 3 days. |
 | **Website integration** | One server-side call on login and logout (events API), optional `embed.js` for exact pairing. Pairs by device ID, serial number, host name, or public + private IP. |
 | **Identity** | Website login, else the Chrome account (extension), else the OS user. Computers are identified by a stable device ID, so shared host names do not merge. |
+| **Licensing** | 10-day trial for every new workspace, then per-PC (one-time, per computer) or unlimited-devices licences recorded by the platform owner. Existing workspaces are grandfathered. See the docs, section 16. |
 | **Roles and workspaces** | Admin, Sub-admin, Read-only. Self-serve workspaces, optional owner approval. Isolation is enforced by Postgres RLS, not by the page. |
 | **Agents** | No admin rights needed, standard library only, self-updating, standalone uninstallers, silent deployment through GPO / Intune / Jamf. |
 
@@ -60,7 +61,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 2. **Apply schema and functions.** Either use CI (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF`) or locally:
    ```bash
    supabase link --project-ref <ref>
-   supabase db push                                   # migrations v1 to v19, idempotent
+   supabase db push                                   # migrations v1 to v20, idempotent
    supabase functions deploy tb-manage-users
    supabase functions deploy tb-events --no-verify-jwt
    ```
@@ -79,7 +80,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 
 | Path | What |
 |---|---|
-| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`), v1 to v19 |
+| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`), v1 to v20 |
 | `supabase/functions/tb-events/` | public events API (authenticates with the organization API key) |
 | `supabase/functions/tb-manage-users/` | create / delete users, reset passwords, create workspaces (JWT-verified) |
 | `site/` | static website: landing page, sign-up, sign-in, dashboard, owner console, docs, `embed.js`, installer generator, browser extension |
@@ -91,7 +92,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 ## Roles
 
 **Admin** everything · **Sub-admin** facilities, integration, installers, origins, content filter, force-update, view · **Read-only** view. Enforced by Postgres RLS.
-The **platform owner** has an owner console: toggle "require approval for new workspaces", approve / reject, suspend, delete.
+The **platform owner** has an owner console: toggle "require approval for new workspaces", approve / reject, suspend, delete, and **record each workspace's licence** (trial, per PC, unlimited).
 
 ## Security notes
 
@@ -99,7 +100,7 @@ RLS on every table (no anonymous table access); `security definer` functions wit
 
 ## Tests
 
-SQL: 125 checks (roles, RLS isolation, ingest, report math, owner flow, self-serve claim, events API pairing, retention, offline / online) run against Postgres. Edge Functions: 30 + 33 checks under Deno with a fake Supabase client. Live end-to-end and real-browser suites were run against a Supabase project.
+Licensing: `supabase/tests/v20_licensing_test.sql` (35 checks: trial expiry, per-PC seats, fail-open, owner and admin permissions) runs against a scratch Postgres. SQL: 125 checks (roles, RLS isolation, ingest, report math, owner flow, self-serve claim, events API pairing, retention, offline / online) run against Postgres. Edge Functions: 30 + 33 checks under Deno with a fake Supabase client. Live end-to-end and real-browser suites were run against a Supabase project.
 
 ## Developer
 

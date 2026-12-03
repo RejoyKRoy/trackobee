@@ -1,6 +1,6 @@
 # Trackobee documentation
 
-Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 4.9**, **browser extension 1.1** and **database schema v19**.
+Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 4.9**, **browser extension 1.1** and **database schema v20**.
 
 **Contents**
 
@@ -19,8 +19,9 @@ Trackobee shows **who is working, on which computer, and for how long**: live st
 13. [Self-hosting and deployment](#13-self-hosting-and-deployment)
 14. [Troubleshooting](#14-troubleshooting)
 15. [Limits and platform notes](#15-limits-and-platform-notes)
-16. [Changelog](#16-changelog)
-17. [About and developer](#17-about-and-developer)
+16. [Licensing and trial](#16-licensing-and-trial)
+17. [Changelog](#17-changelog)
+18. [About and developer](#18-about-and-developer)
 
 ---
 
@@ -474,6 +475,7 @@ All timestamps are unix seconds. All objects are prefixed `tb_`.
 | Facilities (add/remove segments) and moving computers between facilities | yes | yes | no |
 | Download installers, see integration page | yes | yes | no |
 | Allowed website origins | yes | yes | no |
+| See the licence status | yes | yes | yes |
 | Content filter (restricted sites) | yes | yes | no |
 | Force-update agents, set nicknames | yes | yes | no |
 | Data collection switches (log policy) | yes | no | no |
@@ -514,7 +516,7 @@ The **platform owner** (a separate role with no workspace) manages workspaces: a
 ## 13. Self-hosting and deployment
 
 1. **Supabase project.** Authentication, Providers, Email: set minimum password length **10**. Database, Extensions: enable **pg_cron**.
-2. **Schema and functions**: `supabase link --project-ref <ref>`, then `supabase db push` (applies migrations v1 to v19 in order; they are idempotent) and `supabase functions deploy tb-manage-users` and `supabase functions deploy tb-events --no-verify-jwt`.
+2. **Schema and functions**: `supabase link --project-ref <ref>`, then `supabase db push` (applies migrations v1 to v20 in order; they are idempotent) and `supabase functions deploy tb-manage-users` and `supabase functions deploy tb-events --no-verify-jwt`.
 3. **Owner login**: Authentication, Users, add a user, then in the SQL editor `select tb_make_owner('you@example.com');`
 4. **Site**: GitHub repository variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` (both public values), optional `SITE_URL`. Settings, Pages, Source: *GitHub Actions*. Push to `main`. The site is then served at `https://<owner>.github.io/<repo>/`; set `SITE_URL` if you use a custom domain, so canonical links, the sitemap and the agents' download address use it.
 5. **Automatic migrations from CI**: variable `SUPABASE_PROJECT_REF` and secrets `SUPABASE_ACCESS_TOKEN` (create at supabase.com/dashboard/account/tokens) and `SUPABASE_DB_PASSWORD`. Without the secrets the database job fails (the site still publishes).
@@ -525,6 +527,7 @@ The workflow (`.github/workflows/deploy.yml`) applies migrations, deploys the fu
 
 | Symptom | Check |
 |---|---|
+| Computers stopped reporting and the dashboard shows a red banner | The 10-day trial has ended or the licensed PC count is used up (section 16). Ask the platform owner to record a licence; reporting resumes within a minute. |
 | Installer says no report reached the server | The PC must reach the site URL and `*.supabase.co` over HTTPS. Check proxy or firewall. Windows: `%USERPROFILE%\.trackobee\state.json`; Linux: `journalctl --user -u trackobee`. |
 | Computer shows **Offline** | No heartbeat for 50 seconds: PC off, asleep, no internet, or the agent stopped. |
 | **Away** or **Locked** while the person works | Idle detection per OS, section 15. On Linux/Wayland desktops idle is estimated from input interrupts; USB-only input on some systems may be missed. |
@@ -559,12 +562,43 @@ The workflow (`.github/workflows/deploy.yml`) applies migrations, deploys the fu
 * Several people using one computer at the same time (terminal servers, fast user switching): the agent listens on one local port per machine, so only the first user's agent runs. Per-session tracking for shared servers is not supported yet.
 * Heartbeat history and reports are kept per employee identity; if an employee's website username changes, they appear as a new employee.
 
-## 16. Changelog
+## 16. Licensing and trial
+
+Trackobee can be sold per computer or for an unlimited number of devices. Licences are sold outside the platform (for example over WhatsApp); the **platform owner** records them in the owner console.
+
+| Plan | What it means |
+|---|---|
+| **Free trial** | 10 days from the moment the workspace is created, every feature included, no limit on computers. |
+| **Per PC** | A one-time licence per computer. At most the licensed number of computers may report. |
+| **Unlimited devices** | No limit. |
+
+**What happens**
+
+* **New workspaces** start on the 10-day trial. The dashboard shows a banner with the days left and a *WhatsApp to buy or extend* button (Settings → Licence shows the details).
+* **When the trial ends**, computers stop reporting (the agent's heartbeat is refused with `license: trial_expired`). Nothing is deleted: admins can still sign in, read their existing data and export it. Reporting resumes within about 15 seconds of a licence being recorded.
+* **Per-PC seats.** A computer holds a seat while it has reported in the last **30 days**, so a retired PC frees its seat by itself. A computer that already holds a seat always keeps reporting. A new computer beyond the limit is refused with `license: seat_limit` until a seat frees up or more PCs are added.
+* **Existing workspaces** (those that existed when schema v20 was applied) are **grandfathered as Unlimited**, so upgrading never interrupts anyone.
+* **Fail-open:** if the licence check itself ever errors, the heartbeat is accepted. A licensing bug can never lose data.
+* The licence is enforced on the agents' heartbeat. Reading data and the website events API are not blocked.
+
+**Recording a licence (platform owner)**
+Owner console → *Workspaces* → **Licence** on the workspace's row. Choose the plan, enter the number of licensed PCs for *Per PC*, optionally **extend the trial** by a number of days, add a note (for example an invoice reference) and save. Via SQL: `select tb_owner_set_license('<workspace id>', 'per_pc', 25, null, 'Paid via WhatsApp');`
+
+**Self-hosting without licences.** Existing data is unaffected. To make workspaces created from now on unlimited as well:
+```sql
+alter table tb_orgs alter column license_plan set default 'unlimited';
+```
+**Changing the sales contact.** The *buy* buttons open WhatsApp and the product page. Override them in `config.json` with `salesWhatsApp` (digits with country code) and `salesUrl`.
+
+API (all through `rpc/`): `tb_license_status()` (any signed-in user: plan, state, seats, days left), `tb_owner_set_license(p_org, p_plan, p_seats, p_trial_days, p_note)` (owner only). States: `trial`, `expired`, `licensed`, `seats_full`.
+
+## 17. Changelog
 
 Newest first. Agent versions are in `agent/trackobee_agent.py` (`VERSION`); database changes are in `supabase/migrations/`.
 
 | Release | What changed |
 |---|---|
+| **Schema v20** | **Licensing**: 10-day trial for new workspaces, per-PC and unlimited licences recorded by the platform owner, trial banner and Settings → Licence, owner-console licence editor. Existing workspaces are grandfathered as Unlimited. Fail-open. See section 16. |
 | **Schema v19, dashboard** | Fix: page titles, websites, applications and activity were empty for most employees once an organization produced more than 1000 rows in the chosen range (the API returns at most 1000 rows per request and the dashboard did not page). The dashboard now fetches every page; v19 gives those lists a stable order. |
 | **Agent 4.9** | A second self-update no longer falls back to the bundled code in packaged binaries. |
 | **Schema v18** | Fixes the events API regression from v16 (ambiguous `tb_website_event`). |
@@ -583,7 +617,7 @@ Newest first. Agent versions are in `agent/trackobee_agent.py` (`VERSION`); data
 
 Standalone **uninstallers** for Windows, macOS and Linux were added to *Install & API*. The Linux installer falls back to the Python agent when the prebuilt binary does not run (older glibc).
 
-## 17. About and developer
+## 18. About and developer
 
 Trackobee is built and maintained by **RejoyKRoy** on GitHub.
 
