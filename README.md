@@ -66,6 +66,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
    supabase functions deploy tb-events --no-verify-jwt
    ```
 3. **Create your owner login.** Authentication → Users → *Add user*, then in the SQL editor: `select tb_make_owner('you@example.com');`
+   Use an address that is **not** already a workspace admin (for example `you+owner@example.com`): `tb_make_owner` detaches the account from any workspace it administers, and an owner login cannot also be a workspace admin.
 4. **Publish the site.** Repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values), optional `SITE_URL` (custom domain); Settings → Pages → Source: *GitHub Actions*; push to `main`. The workflow applies migrations, deploys the functions, builds the Windows and Linux agents, renders the documentation and publishes Pages. A macOS binary can be built on demand with the *Build macOS agent* workflow.
 5. *(Optional)* browser extension for real domains: add the secret `EXTENSION_KEY_PEM`, or upload the built zip to the Chrome Web Store and set `CHROME_EXT_STORE_ID`. See the docs, section 5.
 

@@ -517,7 +517,7 @@ The **platform owner** (a separate role with no workspace) manages workspaces: a
 
 1. **Supabase project.** Authentication, Providers, Email: set minimum password length **10**. Database, Extensions: enable **pg_cron**.
 2. **Schema and functions**: `supabase link --project-ref <ref>`, then `supabase db push` (applies migrations v1 to v20 in order; they are idempotent) and `supabase functions deploy tb-manage-users` and `supabase functions deploy tb-events --no-verify-jwt`.
-3. **Owner login**: Authentication, Users, add a user, then in the SQL editor `select tb_make_owner('you@example.com');`
+3. **Owner login**: Authentication, Users, add a user, then in the SQL editor `select tb_make_owner('you@example.com');`. Use an address that is **not** already a workspace admin (for example `you+owner@example.com`): `tb_make_owner` detaches the account from any workspace it administers, and an owner login cannot also be a workspace admin. The owner sees every workspace and records its licence (section 16).
 4. **Site**: GitHub repository variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` (both public values), optional `SITE_URL`. Settings, Pages, Source: *GitHub Actions*. Push to `main`. The site is then served at `https://<owner>.github.io/<repo>/`; set `SITE_URL` if you use a custom domain, so canonical links, the sitemap and the agents' download address use it.
 5. **Automatic migrations from CI**: variable `SUPABASE_PROJECT_REF` and secrets `SUPABASE_ACCESS_TOKEN` (create at supabase.com/dashboard/account/tokens) and `SUPABASE_DB_PASSWORD`. Without the secrets the database job fails (the site still publishes).
 
