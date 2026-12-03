@@ -1,9 +1,12 @@
 # Trackobee
 
-> **Full documentation** (installation, every API, data model, troubleshooting): [docs/INTEGRATION.md](docs/INTEGRATION.md), also published in the app at `/docs.html`.
-Know who is working where, **from any website**. Trackobee links the people who sign in to *your* website or app with the computers they sit at,
-and gives you live availability by facility, screen-on time, and a login/logoff history for every endpoint.
-Backend = **Supabase** (Postgres + row-level security + two small Edge Functions). Website = static files on **GitHub Pages**. No server to run.
+**Employee work-time, availability and device tracking for any website.** Trackobee links the people who sign in to *your* website or app with the computers they sit at, and gives you live availability by facility, worked and away time per day, application and website usage, a hardware inventory and a login / logoff history for every endpoint.
+
+Backend = **Supabase** (Postgres with row-level security and two small Edge Functions). Dashboard = static files on **GitHub Pages**. Agent = one small program per PC (Windows, macOS, Linux). **No server to run.**
+
+- Live site: <https://rejoykroy.github.io/trackobee/>
+- Full documentation (install, every API, data model, troubleshooting): [docs/INTEGRATION.md](docs/INTEGRATION.md), also published at `/docs.html`
+- Current versions: agent **4.9**, browser extension **1.1**, database schema **v18**
 
 ```
 website backend ──login/logout──► tb-events API ─┐
@@ -11,64 +14,93 @@ PC agent ──heartbeats / session events──────────► Post
 website page (embed.js, optional) ► local agent ─┘            owner/admin actions ─► tb-manage-users
 ```
 
-## For your customers (any website, any sign-in)
-1. **Create a workspace** on the sign-up page (instant; the platform owner can optionally require approval). They become the Admin and invite their team.
-2. **Install the agent** on PCs (generated Windows/macOS/Linux installer, or push it with GPO/Intune/Jamf).
-3. **Send login/logout events** from their website with one server-side call:
+## Features
+
+| Area | What you get |
+|---|---|
+| **Live dashboard** | Employees with status (available, away, locked, offline), application or site in use, first login, worked and away time today, battery. Group by computer, employee or facility. Search by name, serial number, app, IP or location. |
+| **Events** | Sign-in, sign-out, lock, unlock, online / offline, website login / logout and **First login of the day**, for the last hour up to any date range. |
+| **Activity** | Applications, websites (domains), browser page titles and **restricted-site** hits per employee. |
+| **Reports** | Worked hours per employee per day (2-minute activity rule), totals, averages, time per application, CSV export. |
+| **Devices** | Serial number, model, OS, CPU / RAM / disks, MACs, battery health, Wi-Fi, agent version, approximate location. Search on **any** attribute (`ram_gb>8`, `os:windows`, `-lenovo`). Nicknames per computer. **Force-update** agents. |
+| **Facilities** | Sites by LAN segment, IP range or public IP, with suggestions for unmapped computers and manual moves. |
+| **Content filter** | Report who visits listed domains or keywords. Reporting only, nothing is blocked, nothing is flagged by default. |
+| **Privacy controls** | Switch each data stream (sessions, apps, page titles, site, account, telemetry, inventory, location) off for the whole workspace, or locally with `--disable`. Configurable retention, minimum 3 days. |
+| **Website integration** | One server-side call on login and logout (events API), optional `embed.js` for exact pairing. Pairs by device ID, serial number, host name, or public + private IP. |
+| **Identity** | Website login, else the Chrome account (extension), else the OS user. Computers are identified by a stable device ID, so shared host names do not merge. |
+| **Roles and workspaces** | Admin, Sub-admin, Read-only. Self-serve workspaces, optional owner approval. Isolation is enforced by Postgres RLS, not by the page. |
+| **Agents** | No admin rights needed, standard library only, self-updating, standalone uninstallers, silent deployment through GPO / Intune / Jamf. |
+
+## Quick start (use a hosted Trackobee)
+
+1. **Create a workspace** at `/signup.html`. You become the Admin.
+2. **Install → download the installer** for each OS and run it on the PCs. It confirms when the first report reaches the server.
+   - Windows: double-click `trackobee-setup.bat`
+   - macOS: `sh trackobee-setup.command`
+   - Linux: `sh trackobee-setup.sh`
+3. **Open Employees.** Each PC appears within about 15 seconds.
+4. **(Optional) connect your website** with one call on login and logout:
    ```bash
    curl -X POST "https://<project>.supabase.co/functions/v1/tb-events" \
      -H "Authorization: Bearer <org API key>" -H "Content-Type: application/json" \
-     -d '{"event":"login","user":"priya","ip":"203.0.113.5"}'      # and {"event":"logout","user":"priya"} on sign-out
+     -d '{"event":"login","user":"priya","name":"Priya N","ip":"203.0.113.5"}'    # and {"event":"logout","user":"priya"} on sign-out
    ```
-   `ip` is the user's public IP (usually `X-Forwarded-For`). Optional: `host` (computer name) and `ts` (unix seconds). JSON or form-encoded; aliases like `signin`/`signout` work.
-   Trackobee pairs the user with the one active PC reporting from that IP. Many PCs behind one IP? Pass `host`, or add the optional **embed** (one `<script>` + a signed token) for exact pairing.
+   `ip` is the user's public IP (usually `X-Forwarded-For`). Optional: `lan_ip`, `host` (computer name, device ID or serial number), `name`, `ts`. JSON or form-encoded; aliases like `signin` / `signout` work.
+5. **Review Settings → Data collection** and tell your people what is collected.
 
-## Employee tracking (what the dashboard shows)
-- **Dashboard:** one table of employees with live status, serial number, current application, worked and away time today and battery. **Click an employee** for their device details, per-day hours, applications and sign-in/sign-out history for any date range.
-- **Reports:** any date range, worked hours per employee per day, totals and averages, time per application, CSV export.
-  *Worked* = screen unlocked and keyboard/mouse used in the last **2 minutes**; *Away* = no activity for more than 2 minutes, or screen locked.
-- **Devices:** serial number, model, OS, CPU/RAM/disks, MACs, battery health, Wi-Fi, agent version, location. The agent sends this as free-form JSON
-  (`tb_devices.info` / `telemetry` / `location`), so new fields need only an agent update, never a migration or a new installer.
-- **Agents update themselves** from `<site>/agent/trackobee_agent.py` (tested, then swapped in and restarted), so installers are one-time.
-- Application tracking records the application **name**, plus the **page title** for web browsers only (never URLs, keystrokes, screenshots or content; no titles for other apps). Location is approximate (public IP, city level).
-  Tell your employees what is collected.
+To remove the agent, use the uninstaller from the **Install** tab (Windows, macOS, Linux).
 
-## What is recorded and for how long
-- **Login/logoff history for every endpoint:** PC sign-in / sign-out (clean `logoff` on shutdown), lock/unlock, offline/online (detected automatically when a PC stops reporting), and website login/logout (API or embed), each with source and detail.
-- **Retention is configurable per workspace, minimum 3 days.** Defaults: login/logoff history **30 days**, activity data (reports) **14 days**. Cleanup runs nightly.
+## Self-hosting (platform owner)
+
+Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub repository (public, or private on a paid plan for Pages), the [Supabase CLI](https://supabase.com/docs/guides/cli) for manual deploys.
+
+1. **Supabase project.** Authentication → Providers → Email: set minimum password length **10**.
+   - **Confirm email:** leave ON if you configure SMTP (Authentication → SMTP; the built-in mailer is rate-limited). Turn it OFF only for instant sign-up without verification.
+   - Database → Extensions: enable **pg_cron** (offline detection and retention cleanup).
+2. **Apply schema and functions.** Either use CI (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF`) or locally:
+   ```bash
+   supabase link --project-ref <ref>
+   supabase db push                                   # migrations v1 to v18, idempotent
+   supabase functions deploy tb-manage-users
+   supabase functions deploy tb-events --no-verify-jwt
+   ```
+3. **Create your owner login.** Authentication → Users → *Add user*, then in the SQL editor: `select tb_make_owner('you@example.com');`
+4. **Publish the site.** Repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` (both public values), optional `SITE_URL` (custom domain); Settings → Pages → Source: *GitHub Actions*; push to `main`. The workflow applies migrations, deploys the functions, builds the Windows and Linux agents, renders the documentation and publishes Pages. A macOS binary can be built on demand with the *Build macOS agent* workflow.
+5. *(Optional)* browser extension for real domains: add the secret `EXTENSION_KEY_PEM`, or upload the built zip to the Chrome Web Store and set `CHROME_EXT_STORE_ID`. See the docs, section 5.
+
+## What is recorded, and for how long
+
+- **Login / logoff history for every endpoint:** PC sign-in / sign-out, lock / unlock, offline / online (detected automatically) and website login / logout, each with source and detail.
+- **Application name**, plus the **page title** for web browsers only, and the **domain** of the active tab if you install the optional extension. Never URLs, keystrokes, screenshots, file contents, clipboard, camera or microphone. Location is approximate (public IP, city level).
+- **Retention is configurable per workspace, minimum 3 days.** Defaults: login / logoff history **30 days**, activity data **14 days**. Cleanup runs nightly.
+- Employee monitoring is regulated in many places (for example GDPR, India's DPDP Act). Give a written notice and get consent where the law requires it.
 
 ## Layout
+
 | Path | What |
 |---|---|
-| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`) |
+| `supabase/migrations/` | schema, RLS policies, RPC functions (all objects prefixed `tb_`), v1 to v18 |
 | `supabase/functions/tb-events/` | public events API (authenticates with the organization API key) |
-| `supabase/functions/tb-manage-users/` | create/delete users, reset passwords, create workspaces (JWT-verified) |
-| `site/` | static website: landing, sign-up, sign-in, dashboard, owner console, `embed.js`, installer generator |
-| `agent/`, `packaging/` | the endpoint agent and its PyInstaller build scripts |
-| `.github/workflows/deploy.yml` | applies migrations, deploys functions, builds agents, publishes Pages |
+| `supabase/functions/tb-manage-users/` | create / delete users, reset passwords, create workspaces (JWT-verified) |
+| `site/` | static website: landing page, sign-up, sign-in, dashboard, owner console, docs, `embed.js`, installer generator, browser extension |
+| `agent/`, `packaging/` | the endpoint agent and its PyInstaller / pkg / extension build scripts |
+| `docs/INTEGRATION.md` | full documentation |
+| `.github/workflows/` | `deploy.yml` (migrations, functions, agents, docs, Pages), `build-mac.yml` |
 | `app.py`, `serve.py`, `manage.py`, `static/`, `deploy/` | the earlier self-hosted Flask backend (not used by the Supabase setup) |
 
 ## Roles
-**Admin** everything · **Sub-admin** facilities, integration, installers, origins, view · **Read-only** view. Enforced by Postgres RLS, not the page.
-The **platform owner** (you) has an owner console: toggle "require approval for new workspaces", approve/reject, suspend, delete.
 
-## One-time setup (platform owner)
-1. **Supabase project.** Authentication → Providers → Email: set minimum password length **10**.
-   - **Confirm email:** leave ON if you configure SMTP (Authentication → SMTP; Supabase's built-in mailer only emails your own team and is rate-limited). New users confirm their email, then their workspace is created on first sign-in. Turn it OFF only if you want instant sign-up without email verification.
-   - Database → Extensions: enable **pg_cron** (offline detection and retention cleanup).
-2. **Apply schema + functions:** CI (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF`) or locally:
-   `supabase link --project-ref <ref> && supabase db push && supabase functions deploy tb-manage-users && supabase functions deploy tb-events --no-verify-jwt`.
-3. **Create your owner login:** Authentication → Users → *Add user*, then in the SQL editor: `select tb_make_owner('you@example.com');`
-4. **Publish the site:** repo variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` (public values), optional `SITE_URL`; Settings → Pages → Source: *GitHub Actions*; push.
-   (Pages from a private repo needs a paid GitHub plan; otherwise make the repo public: it contains no secrets.)
+**Admin** everything · **Sub-admin** facilities, integration, installers, origins, content filter, force-update, view · **Read-only** view. Enforced by Postgres RLS.
+The **platform owner** has an owner console: toggle "require approval for new workspaces", approve / reject, suspend, delete.
 
 ## Security notes
-RLS on every table (no anonymous table access); `security definer` functions with explicit role checks, fixed `search_path`, execute revoked from `public`;
-organization API key / agent token / embed secret are per organization, admin-only and rotatable; the agent's local port accepts only your allowed origins;
-website users are linked to PCs either by an HMAC-signed token (exact) or by the API (by IP / machine name). Heartbeat and event writes are only possible through the ingest functions.
-Tell people what is collected (computer name, IPs, OS user, lock/idle state, the website user you report; no screenshots, keystrokes or content) and get consent where the law requires it.
+
+RLS on every table (no anonymous table access); `security definer` functions with explicit role checks, fixed `search_path`, execute revoked from `public`; organization API key, agent token and embed secret are per organization, admin-only and rotatable; the agent's local port accepts only your allowed origins; website users are linked to PCs either by an HMAC-signed token (exact) or by the API. Heartbeat and event writes are only possible through the ingest functions. Report a vulnerability by opening a GitHub issue **without** secrets or customer data, or by contacting the maintainer through the GitHub profile below.
 
 ## Tests
-SQL: 125 checks (roles, RLS isolation, ingest, report math, owner flow, self-serve claim, events API pairing, retention, offline/online) run against Postgres.
-Edge Functions: 30 + 33 checks under Deno with a fake Supabase client. Live end-to-end and real-browser suites were run against a Supabase project.
-- Optional **browser extension** build (`site/extension/`): reports only the *domain* of the active tab to the local agent; see docs section "Browser extension". The standard installer does not include it.
+
+SQL: 125 checks (roles, RLS isolation, ingest, report math, owner flow, self-serve claim, events API pairing, retention, offline / online) run against Postgres. Edge Functions: 30 + 33 checks under Deno with a fake Supabase client. Live end-to-end and real-browser suites were run against a Supabase project.
+
+## Developer
+
+Built and maintained by **RejoyKRoy** · [github.com/RejoyKRoy](https://github.com/RejoyKRoy) · [Issues and feature requests](https://github.com/RejoyKRoy/trackobee/issues)

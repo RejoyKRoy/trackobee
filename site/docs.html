@@ -1,11 +1,20 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trackobee documentation</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trackobee documentation: install, website integration, APIs, data model</title>
+<meta name="description" content="Complete Trackobee documentation: install the Windows, macOS and Linux agent, connect your website with the events API or embed script, REST API, data model, retention, roles, self-hosting on Supabase and troubleshooting.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://rejoykroy.github.io/trackobee/docs.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Trackobee">
+<meta property="og:title" content="Trackobee documentation"><meta property="og:description" content="Install the agent, connect your website, use the APIs, and self-host Trackobee on Supabase and GitHub Pages.">
+<meta property="og:url" content="https://rejoykroy.github.io/trackobee/docs.html"><meta property="og:image" content="https://rejoykroy.github.io/trackobee/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Trackobee documentation","description":"Installation, website integration, APIs, data model, retention, roles, self-hosting and troubleshooting for Trackobee.","url":"https://rejoykroy.github.io/trackobee/docs.html","inLanguage":"en","author":{"@type":"Person","name":"RejoyKRoy","url":"https://github.com/RejoyKRoy"},"publisher":{"@type":"Person","name":"RejoyKRoy","url":"https://github.com/RejoyKRoy"}}</script>
 <style>
 :root{--bg:#f6f7f9;--fg:#1c2127;--card:#fff;--line:#e3e6ea;--mut:#6b7280;--ac:#f5b301;--code:#eef0f3}
 @media(prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e8eb;--card:#1d2125;--line:#2e343a;--mut:#9aa3ad;--code:#262b30}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
-header h1{font-size:18px;margin:0}header h1 span{color:var(--ac)}header a{color:var(--fg);margin-left:auto}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+header .brand{font-size:18px;font-weight:800;text-decoration:none;color:var(--fg)}header .brand span{color:var(--ac)}header .sp{flex:1}header a{color:var(--fg)}
 main{max-width:920px;margin:0 auto;padding:8px 16px 64px}
 h1,h2,h3{line-height:1.25}h2{margin-top:40px;padding-top:12px;border-top:1px solid var(--line)}h3{margin-top:28px}
 a{color:#1565c0}@media(prefers-color-scheme:dark){a{color:#7ab7ff}}
@@ -14,11 +23,14 @@ pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;fon
 table{border-collapse:collapse;display:block;overflow-x:auto;margin:12px 0}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--card)}
 blockquote{margin:12px 0;padding:6px 14px;border-left:4px solid var(--ac);background:var(--card)}
 </style></head><body>
-<header><h1>Track<span>obee</span> docs</h1><a href="app.html">Back to dashboard</a></header>
-<main id="doc">Loading…</main>
-<script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
+<header><a class="brand" href="./">Track<span>obee</span> docs</a><span class="sp"></span><a href="./">Home</a><a href="app.html">Dashboard</a><a href="https://github.com/RejoyKRoy/trackobee" rel="noopener">GitHub</a></header>
+<main id="doc"><!--DOCS_HTML-->Loading…</main>
 <script>
-fetch("docs/INTEGRATION.md",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.text()})
- .then(t=>{document.getElementById("doc").innerHTML=marked.parse(t);if(location.hash)document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()})
- .catch(()=>{document.getElementById("doc").textContent="Could not load the documentation."});
+/* The deploy workflow pre-renders the documentation into this page (better for search engines). This loader is only a fallback for local previews. */
+if(document.getElementById("doc").textContent.trim()==="Loading…"){
+ var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js";
+ s.onload=function(){fetch("docs/INTEGRATION.md",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()})
+  .then(function(t){document.getElementById("doc").innerHTML=marked.parse(t);if(location.hash){var e=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(e)e.scrollIntoView()}})
+  .catch(function(){document.getElementById("doc").textContent="Could not load the documentation."})};
+ document.head.appendChild(s)}
 </script></body></html>

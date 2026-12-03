@@ -1,38 +1,244 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trackobee - know who is working where</title>
-<meta name="description" content="Work-time and availability tracking for any website's users: login and logoff history, live availability by facility, and screen-on time.">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trackobee: Employee Work-Time, Availability &amp; Device Tracking for Any Website</title>
+<meta name="description" content="Trackobee shows who is working, on which computer and for how long. Live availability by facility, worked and away time, application and website usage, device inventory and login history. Works with any website sign-in. Self-host on Supabase and GitHub Pages.">
+<meta name="keywords" content="employee monitoring, work time tracking, employee availability, attendance tracking, endpoint agent, device inventory, login logoff history, activity tracking, remote team monitoring, Supabase, open source">
+<meta name="author" content="RejoyKRoy">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#f5b301">
+<link rel="canonical" href="https://rejoykroy.github.io/trackobee/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="favicon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trackobee">
+<meta property="og:title" content="Trackobee: know who is working where, from any website">
+<meta property="og:description" content="Live availability by facility, worked and away time, application and website usage, device inventory and login history for every endpoint. Works with any website sign-in.">
+<meta property="og:url" content="https://rejoykroy.github.io/trackobee/">
+<meta property="og:image" content="https://rejoykroy.github.io/trackobee/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Trackobee: know who is working where">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Trackobee: know who is working where, from any website">
+<meta name="twitter:description" content="Employee work-time, availability and device tracking. Works with any website sign-in. Self-host on Supabase and GitHub Pages.">
+<meta name="twitter:image" content="https://rejoykroy.github.io/trackobee/og-image.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://rejoykroy.github.io/trackobee/#website",
+      "url": "https://rejoykroy.github.io/trackobee/",
+      "name": "Trackobee",
+      "description": "Employee work-time, availability and device tracking for any website.",
+      "inLanguage": "en",
+      "publisher": { "@id": "https://rejoykroy.github.io/trackobee/#developer" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://rejoykroy.github.io/trackobee/#app",
+      "name": "Trackobee",
+      "url": "https://rejoykroy.github.io/trackobee/",
+      "applicationCategory": "BusinessApplication",
+      "applicationSubCategory": "Employee work-time and device tracking",
+      "operatingSystem": "Windows, macOS, Linux, Web",
+      "softwareVersion": "4.9",
+      "image": "https://rejoykroy.github.io/trackobee/og-image.png",
+      "description": "Links the people who sign in to your website with the computers they sit at. Live availability by facility, worked and away time, application and website usage, device inventory and a login and logoff history for every endpoint.",
+      "featureList": [
+        "Live availability by facility",
+        "Worked and away time per employee per day",
+        "Application, website and page-title usage",
+        "Restricted-site reporting (content filter, reporting only)",
+        "Hardware inventory and telemetry for every computer",
+        "Login and logoff history for every endpoint",
+        "Website login and logout events API",
+        "Per-stream data collection switches and configurable retention",
+        "Self-updating agents for Windows, macOS and Linux"
+      ],
+      "author": { "@id": "https://rejoykroy.github.io/trackobee/#developer" },
+      "sameAs": ["https://github.com/RejoyKRoy/trackobee"]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://rejoykroy.github.io/trackobee/#developer",
+      "name": "RejoyKRoy",
+      "url": "https://github.com/RejoyKRoy",
+      "sameAs": ["https://github.com/RejoyKRoy"]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "What does Trackobee collect?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Computer name, IP addresses, OS user, lock and idle state, the foreground application name, the page title for web browsers, hardware inventory and approximate city-level location. With the optional browser extension it also reads the domain of the active tab. It never collects keystrokes, screenshots, file contents, full URLs, clipboard, microphone or camera, and each data stream can be switched off." } },
+        { "@type": "Question", "name": "Does Trackobee block websites?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. The content filter only reports who visited the domains or keywords you list. Nothing is blocked, and nothing is flagged until you add an entry." } },
+        { "@type": "Question", "name": "How do I link website users to computers?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Your backend makes one server-side request to the Trackobee events API on login and logout. It pairs the user with the computer by device ID, serial number, host name, or public and private IP. An optional embed script gives exact pairing." } },
+        { "@type": "Question", "name": "Where is my data stored, and what does hosting cost?",
+          "acceptedAnswer": { "@type": "Answer", "text": "You host it yourself. All data stays in your own Supabase project, protected by Postgres row-level security, and the dashboard is static files on GitHub Pages. Trackobee needs no server of its own; you pay only for the Supabase plan you choose." } },
+        { "@type": "Question", "name": "Which operating systems are supported?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The agent runs on Windows, macOS and Linux without administrator rights, updates itself, and can be deployed silently with GPO, Intune or Jamf. The dashboard works in any modern browser." } },
+        { "@type": "Question", "name": "Is employee monitoring legal?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Rules differ by country and employer. Tell your people what is collected and get consent where the law requires it, for example under GDPR in the EU or the DPDP Act in India." } }
+      ]
+    }
+  ]
+}
+</script>
+
 <style>
-:root{--bg:#f6f7f9;--fg:#1c2127;--card:#fff;--line:#e3e6ea;--mut:#6b7280;--ac:#f5b301}
-@media(prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e8eb;--card:#1d2125;--line:#2e343a;--mut:#9aa3ad}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:0 20px}
-nav{display:flex;align-items:center;gap:12px;padding:16px 0}nav b{font-size:20px}nav b span{color:var(--ac)}nav .sp{flex:1}
+:root{--bg:#f6f7f9;--fg:#1c2127;--card:#fff;--line:#e3e6ea;--mut:#5b6472;--ac:#f5b301;--acd:#b07d00;--code:#eef0f3}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--fg:#e6e8eb;--card:#1d2125;--line:#2e343a;--mut:#9aa3ad;--acd:#f5b301;--code:#262b30}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:20px}
+.skip{position:absolute;left:-999px;top:0;background:var(--ac);color:#111;padding:8px 14px;z-index:10}.skip:focus{left:8px;top:8px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;gap:6px;padding:12px 0;flex-wrap:wrap}
+nav .brand{font-size:20px;font-weight:800;text-decoration:none;display:flex;align-items:center;gap:8px}nav .brand .nm span{color:var(--ac)}
+nav .brand img{width:26px;height:26px}
+nav .sp{flex:1}nav .lnk{padding:8px 10px;text-decoration:none;color:var(--mut);font-size:15px;border-radius:6px}nav .lnk:hover{color:var(--fg)}
 a.btn{display:inline-block;padding:10px 18px;border-radius:8px;border:1px solid var(--line);text-decoration:none;color:var(--fg);font-weight:600;background:var(--card)}
-a.pri{background:var(--ac);border-color:var(--ac);color:#111}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:48px 0 14px;max-width:760px}h1 span{color:var(--ac)}
-.lead{color:var(--mut);font-size:18px;max-width:680px;margin:0 0 26px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:52px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--mut);font-size:14px}
-h2{font-size:22px;margin:46px 0 14px}ol{padding-left:20px;color:var(--mut)}ol b{color:var(--fg)}
-pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13px}
-footer{color:var(--mut);font-size:13px;padding:40px 0}
-</style></head><body><div class="wrap">
-<nav><b>Track<span>obee</span></b><span class="sp"></span><a class="btn" href="login.html">Sign in</a><a class="btn pri" href="signup.html">Get started</a></nav>
-<h1>Know who is working <span>where</span>, from any website.</h1>
-<p class="lead">Trackobee links the people who sign in to <b>your</b> website or app with the computers they sit at. See live availability by facility, screen-on time, and a login and logoff history for every endpoint.</p>
-<a class="btn pri" href="signup.html">Create a workspace</a> <a class="btn" href="login.html">Sign in</a>
-<div class="grid">
- <div class="card"><h3>Works with any sign-in</h3><p>Your backend makes one API call on login and logout. No SSO changes, no plugin for your stack.</p></div>
- <div class="card"><h3>Every endpoint's history</h3><p>PC sign-in and sign-out, lock and unlock, offline and online, and website sessions, kept for at least 3 days (you choose).</p></div>
- <div class="card"><h3>Availability by facility</h3><p>Map IP ranges to your sites and see who is available, away, locked or offline right now.</p></div>
- <div class="card"><h3>Roles and workspaces</h3><p>Admins, sub-admins and read-only users. Every organization's data is separate and protected by database-level security.</p></div>
+a.pri{background:var(--ac);border-color:var(--ac);color:#111}a.pri:hover{filter:brightness(1.05)}
+@media(max-width:700px){nav .lnk.h{display:none}}
+.hero{padding-block:56px 24px}
+.eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--acd);margin-bottom:10px}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.12;margin:0 0 16px;max-width:800px;letter-spacing:-.01em}h1 span{color:var(--ac)}
+.lead{color:var(--mut);font-size:19px;max-width:700px;margin:0 0 26px}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.facts{display:flex;gap:10px 22px;flex-wrap:wrap;margin:26px 0 0;padding:0;list-style:none;color:var(--mut);font-size:14px}
+.facts li::before{content:"✓ ";color:var(--acd);font-weight:700}
+section{padding-block:40px}h2{font-size:clamp(24px,3.4vw,32px);line-height:1.2;margin:0 0 10px}
+.sub{color:var(--mut);max-width:700px;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--mut);font-size:15px}
+.ico{font-size:22px;margin-bottom:6px;display:block}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;padding:0;list-style:none}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 18px 58px;position:relative;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--ac);color:#111;font-weight:800;display:grid;place-items:center}
+.steps b{display:block;margin-bottom:4px}.steps p{margin:0;color:var(--mut);font-size:15px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13px;line-height:1.55}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+p code,li code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-size:13px;font-weight:600}tr:last-child td{border-bottom:0}
+.tw{overflow-x:auto}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px 16px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;padding:12px 0}details p{margin:0 0 14px;color:var(--mut)}
+.dev{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.dev .av{width:64px;height:64px;border-radius:50%;background:var(--ac);color:#111;display:grid;place-items:center;font-size:28px;font-weight:800}
+.dev h3{margin:0}.dev p{margin:2px 0 0;color:var(--mut)}
+.band{background:var(--card);border-block:1px solid var(--line)}
+footer{color:var(--mut);font-size:14px;padding:32px 0 48px}
+footer .cols{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:16px}footer a{color:var(--fg)}
+footer small{display:block;max-width:760px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><nav aria-label="Main">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="26" height="26"><span class="nm">Track<span>obee</span></span></a><span class="sp"></span>
+  <a class="lnk h" href="#features">Features</a><a class="lnk h" href="#how">How it works</a><a class="lnk h" href="#install">Install</a><a class="lnk h" href="docs.html">Docs</a>
+  <a class="btn" href="login.html">Sign in</a> <a class="btn pri" href="signup.html">Get started</a>
+</nav></div></header>
+
+<main id="main">
+<div class="wrap hero">
+  <span class="eyebrow">Work-time, availability and device tracking</span>
+  <h1>Know who is working <span>where</span>, from any website.</h1>
+  <p class="lead">Trackobee links the people who sign in to <b>your</b> website or app with the computers they sit at. See live availability by facility, worked and away time, the applications and sites in use, a hardware inventory and a login and logoff history for every endpoint.</p>
+  <div class="cta"><a class="btn pri" href="signup.html">Create a workspace</a><a class="btn" href="docs.html">Read the documentation</a><a class="btn" href="https://github.com/RejoyKRoy/trackobee" rel="noopener">View on GitHub</a></div>
+  <ul class="facts"><li>No server to run</li><li>Windows, macOS and Linux agents</li><li>Works with any sign-in</li><li>Your data stays in your Supabase project</li></ul>
 </div>
-<h2>How it works</h2>
-<ol><li><b>Create a workspace</b> and add your facilities (IP ranges).</li>
-<li><b>Install the small agent</b> on the PCs, or push the installer with your device management tool.</li>
-<li><b>Send login and logout events</b> from your website with a single request:</li></ol>
-<pre>curl -X POST "https://&lt;your-project&gt;.supabase.co/functions/v1/tb-events" \
+
+<section id="features" class="wrap" aria-labelledby="h-features">
+  <h2 id="h-features">Everything you need to see how your team works</h2>
+  <p class="sub">One dashboard for presence, time, devices and sites, with the privacy controls to match.</p>
+  <div class="grid">
+    <article class="card"><span class="ico" aria-hidden="true">🟢</span><h3>Live availability by facility</h3><p>Available, away, locked or offline right now. Map LAN segments, IP ranges or public IPs to your sites, or move a computer by hand.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>Worked and away time</h3><p>Worked means unlocked and active in the last 2 minutes. Daily reports with first login, totals, averages and CSV export.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">🧭</span><h3>Applications and websites</h3><p>Foreground application, browser page titles and, with the optional extension, the domain of the active tab. Never full URLs.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">🛡️</span><h3>Content filter</h3><p>Report who visits the domains or keywords you list, with a Restricted usage tag. Reporting only: nothing is blocked.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">💻</span><h3>Device inventory</h3><p>Serial number, model, OS, CPU, RAM, disks, battery health, Wi-Fi and approximate location. Search any attribute, set nicknames, force an agent update.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">📜</span><h3>Login and logoff history</h3><p>PC sign-in and sign-out, lock and unlock, online and offline, and website sessions, with a "first login of the day" view.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">🔌</span><h3>Works with any website</h3><p>Your backend makes one API call on login and logout. Pairing by device ID, serial number, host name or public and private IP.</p></article>
+    <article class="card"><span class="ico" aria-hidden="true">🔒</span><h3>Privacy controls</h3><p>Switch each data stream off for the whole workspace, set retention from 3 days, and use Admin, Sub-admin and Read-only roles enforced by Postgres row-level security.</p></article>
+  </div>
+</section>
+
+<div class="band"><section id="how" class="wrap" aria-labelledby="h-how">
+  <h2 id="h-how">How it works</h2>
+  <p class="sub">Three steps, and the first report arrives within about 15 seconds.</p>
+  <ol class="steps">
+    <li><b>Create a workspace</b><p>Sign up in a minute. You become the Admin and invite your team. Add your facilities as network segments or IP ranges.</p></li>
+    <li><b>Install the small agent</b><p>Download a generated installer for your organization, or push the agent with GPO, Intune or Jamf. No administrator rights, and it updates itself.</p></li>
+    <li><b>Send login and logout events</b><p>One server-side request from your website links each user to the computer they are on.</p></li>
+  </ol>
+  <pre><code>curl -X POST "https://&lt;your-project&gt;.supabase.co/functions/v1/tb-events" \
   -H "Authorization: Bearer YOUR_API_KEY" -H "Content-Type: application/json" \
-  -d '{"event":"login","user":"priya","ip":"203.0.113.5"}'</pre>
-<footer>Collected: computer name, IP addresses, OS user, lock and idle state, and the website user you report. No screenshots, keystrokes or content. Tell your people what is collected and get consent where the law requires it.</footer>
-</div></body></html>
+  -d '{"event":"login","user":"priya","name":"Priya N","ip":"203.0.113.5"}'</code></pre>
+</section></div>
+
+<section id="install" class="wrap" aria-labelledby="h-install">
+  <h2 id="h-install">Install and deploy</h2>
+  <p class="sub">Download the installer from <b>Install</b> inside your workspace (it contains your organization's token), then run it on each PC.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Platform</th><th>Install</th><th>Remove</th></tr></thead>
+    <tbody>
+    <tr><td>Windows</td><td>Double-click <code>trackobee-setup.bat</code></td><td><code>trackobee-uninstall.bat</code></td></tr>
+    <tr><td>macOS</td><td><code>sh trackobee-setup.command</code></td><td><code>sh trackobee-uninstall.command</code></td></tr>
+    <tr><td>Linux</td><td><code>sh trackobee-setup.sh</code></td><td><code>sh trackobee-uninstall.sh</code></td></tr>
+    </tbody></table></div>
+  <p class="sub" style="margin-top:14px">Want to run your own copy? Self-hosting needs a Supabase project and a GitHub repository. Apply the migrations, deploy two Edge Functions, set two repository variables and push: GitHub Pages publishes the dashboard. The step-by-step guide is in the <a href="docs.html#13-self-hosting-and-deployment">documentation</a>.</p>
+  <pre><code>supabase link --project-ref &lt;ref&gt;
+supabase db push
+supabase functions deploy tb-manage-users
+supabase functions deploy tb-events --no-verify-jwt</code></pre>
+</section>
+
+<div class="band"><section class="wrap" aria-labelledby="h-priv">
+  <h2 id="h-priv">Collected openly, and only what you choose</h2>
+  <div class="two">
+    <div><h3>What the agent records</h3><p class="sub">Computer name, IP addresses, OS user, lock and idle state, the foreground application name, browser page titles, hardware inventory and approximate city-level location. With the optional extension, the domain of the active tab.</p></div>
+    <div><h3>What it never records</h3><p class="sub">Keystrokes, screenshots, file contents, full URLs, clipboard, microphone or camera. Each stream can be switched off, and history expires on the retention schedule you set.</p></div>
+  </div>
+  <p class="sub" style="margin:0">Employee monitoring is regulated in many places. Tell your people what is collected and get consent where the law requires it.</p>
+</section></div>
+
+<section id="faq" class="wrap" aria-labelledby="h-faq">
+  <h2 id="h-faq">Frequently asked questions</h2>
+  <details><summary>Does Trackobee block websites?</summary><p>No. The content filter only reports who visited the domains or keywords you list. Nothing is blocked, and nothing is flagged until you add an entry.</p></details>
+  <details><summary>How do I link website users to computers?</summary><p>Your backend calls the events API on login and logout. Trackobee pairs the user with the computer by device ID, serial number, host name, or public and private IP. For exact pairing, add the optional embed script.</p></details>
+  <details><summary>Where is my data stored, and what does hosting cost?</summary><p>All data stays in your own Supabase project, protected by Postgres row-level security. The dashboard is static files on GitHub Pages, so there is no server to run. You pay only for the Supabase plan you choose.</p></details>
+  <details><summary>Which operating systems are supported?</summary><p>The agent runs on Windows, macOS and Linux without administrator rights, updates itself, and supports silent deployment. The dashboard works in any modern browser.</p></details>
+  <details><summary>Is employee monitoring legal?</summary><p>Rules differ by country and employer. Give a written notice and get consent where required, for example under GDPR in the EU or the DPDP Act in India.</p></details>
+</section>
+
+<div class="band"><section id="developer" class="wrap" aria-labelledby="h-dev">
+  <h2 id="h-dev">Developer</h2>
+  <div class="dev">
+    <div class="av" aria-hidden="true">R</div>
+    <div><h3>RejoyKRoy</h3><p>Builds and maintains Trackobee. Source code, issues and feature requests are on GitHub.</p>
+    <p style="margin-top:10px"><a class="btn" href="https://github.com/RejoyKRoy" rel="me noopener">GitHub profile</a> <a class="btn" href="https://github.com/RejoyKRoy/trackobee/issues" rel="noopener">Report an issue</a> <a class="btn" href="https://github.com/RejoyKRoy/trackobee" rel="noopener">Source code</a></p></div>
+  </div>
+</section></div>
+</main>
+
+<footer><div class="wrap">
+  <div class="cols"><a href="signup.html">Create a workspace</a><a href="login.html">Sign in</a><a href="docs.html">Documentation</a><a href="https://github.com/RejoyKRoy/trackobee" rel="noopener">GitHub</a></div>
+  <small>Trackobee agent 4.9 · browser extension 1.1. Built by <a href="https://github.com/RejoyKRoy" rel="me noopener">RejoyKRoy</a>. Collected: computer name, IP addresses, OS user, lock and idle state, application names and browser page titles. No screenshots, keystrokes or content. Tell your people what is collected and get consent where the law requires it.</small>
+</div></footer>
+</body>
+</html>
