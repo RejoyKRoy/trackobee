@@ -1,6 +1,6 @@
 # Trackobee documentation
 
-Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 4.9**, **browser extension 1.1** and **database schema v20**.
+Trackobee shows **who is working, on which computer, and for how long**: live status, worked and away time per employee per day, applications used, and a hardware inventory of every PC. This guide covers installation, every feature, every API, the data model and operations. It describes **agent 5.0**, **browser extension 1.1** and **database schema v21**.
 
 **Contents**
 
@@ -626,3 +626,15 @@ Trackobee is built and maintained by **RejoyKRoy** on GitHub.
 * Bug reports and feature requests: open an issue on GitHub. Include the agent version (Devices tab), your operating system, and what the agent log shows (section 14).
 
 Please do not post organization keys, agent tokens or employee data in public issues.
+
+
+## On-demand capture (agent 5.0, schema v21)
+
+An admin or sub-admin can request a **screenshot** or **camera photo** from a computer (Devices tab). It is **off by default**: the workspace admin enables each kind under *Settings > On-demand capture* and sets how long images are kept (1 to 30 days, default 7).
+
+- **Never silent.** The agent shows a notice on the computer, waits 3 seconds, then captures. Every request is stored with who asked, when and the result (*On-demand captures* list under the Devices table).
+- **Delivery.** The request rides the next heartbeat (usually within a minute) and is delivered once. Requests older than 10 minutes expire.
+- **Employee control.** `trackobee_agent --disable capture` turns it off locally, whatever the admin policy says.
+- **Tools used (standard library only; the agent runs what the OS already has).** Screenshot: Windows PowerShell, macOS `screencapture` + `sips`, Linux one of `grim`, `gnome-screenshot`, `spectacle`, `scrot`, ImageMagick `import`, `maim`. Camera: Linux `fswebcam` or `ffmpeg`, macOS `imagesnap` or `ffmpeg`, Windows `ffmpeg` (DirectShow). If none is present the request fails with a clear message. macOS may ask the user for Screen Recording / Camera permission once; Linux Wayland sessions may need `grim` or `gnome-screenshot`.
+- **Storage.** Images are stored as JPEG (base64, max about 2 MB) in `tb_captures`, readable only through the admin-only functions `tb_list_captures` / `tb_get_capture`; a nightly job purges expired ones.
+- **Legal.** Check local law (for example GDPR, India's DPDP Act) and give employees written notice before enabling it.

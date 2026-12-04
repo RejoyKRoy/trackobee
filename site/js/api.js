@@ -102,6 +102,15 @@
       return ok(devs).map(d => ({ ...d, fac: m[d.host] ? m[d.host].facility : undefined, fac_src: m[d.host] ? m[d.host].facility_source : undefined })); }
     if (p === "/api/device/facility" && method === "POST") { ok(await sb.rpc("tb_set_device_facility", { p_host: body.host, p_facility: body.facility })); return { ok: true }; }
     if (p === "/api/device/force-update" && method === "POST") { const n = ok(await sb.rpc("tb_force_update", { p_host: body.host || null })); return { ok: true, n }; }
+    if (p === "/api/capture/policy") {                              // admin: on-demand screenshot / camera (off by default)
+      if (method === "POST") return ok(await sb.rpc("tb_set_capture_policy", { p_screenshot: !!body.screenshot, p_camera: !!body.camera, p_days: body.days || null }));
+      const o = ok(await sb.from("tb_orgs").select("capture_policy,capture_retention_days").limit(1).maybeSingle());
+      return { ...((o && o.capture_policy) || {}), days: (o && o.capture_retention_days) || 7 }; }
+    if (p === "/api/capture/request" && method === "POST") return { id: ok(await sb.rpc("tb_request_capture", { p_host: body.host, p_kind: body.kind })) };
+    if (p === "/api/captures") return ok(await sb.rpc("tb_list_captures", { p_host: q.get("host") || null }));
+    if ((m = p.match(/^\/api\/capture\/(\d+)$/))) {
+      if (method === "DELETE") { ok(await sb.rpc("tb_delete_capture", { p_id: Number(m[1]) })); return { ok: true }; }
+      return ok(await sb.rpc("tb_get_capture", { p_id: Number(m[1]) })); }
     if (p === "/api/restricted") {
       if (method === "POST") { const list = (body.domains || [body.domain]).filter(Boolean).map(d => ({ org_id: ORG_ID, domain: String(d).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "") })).filter(x => x.domain);
         const r = await sb.from("tb_restricted_sites").upsert(list, { onConflict: "org_id,domain" }); if (r.error) fail(r.error.message); }

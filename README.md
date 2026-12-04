@@ -6,7 +6,7 @@ Backend = **Supabase** (Postgres with row-level security and two small Edge Func
 
 - Live site: <https://rejoykroy.github.io/trackobee/>
 - Full documentation (install, every API, data model, troubleshooting): [docs/INTEGRATION.md](docs/INTEGRATION.md), also published at `/docs.html`
-- Current versions: agent **4.9**, browser extension **1.1**, database schema **v20**
+- Current versions: agent **5.0**, browser extension **1.1**, database schema **v21**
 
 ```
 website backend ──login/logout──► tb-events API ─┐
@@ -25,6 +25,7 @@ website page (embed.js, optional) ► local agent ─┘            owner/admin 
 | **Devices** | Serial number, model, OS, CPU / RAM / disks, MACs, battery health, Wi-Fi, agent version, approximate location. Search on **any** attribute (`ram_gb>8`, `os:windows`, `-lenovo`). Nicknames per computer. **Force-update** agents. |
 | **Facilities** | Sites by LAN segment, IP range or public IP, with suggestions for unmapped computers and manual moves. |
 | **Content filter** | Report who visits listed domains or keywords. Reporting only, nothing is blocked, nothing is flagged by default. |
+| **On-demand capture** | Off by default. Admin / sub-admin can request a screenshot or camera photo from a computer (Devices tab). The employee sees a notice for every request; requests are logged with who asked; images auto-delete (1 to 30 days). Needs a screenshot / camera tool on the PC (see docs). |
 | **Privacy controls** | Switch each data stream (sessions, apps, page titles, site, account, telemetry, inventory, location) off for the whole workspace, or locally with `--disable`. Configurable retention, minimum 3 days. |
 | **Website integration** | One server-side call on login and logout (events API), optional `embed.js` for exact pairing. Pairs by device ID, serial number, host name, or public + private IP. |
 | **Identity** | Website login, else the Chrome account (extension), else the OS user. Computers are identified by a stable device ID, so shared host names do not merge. |
@@ -61,7 +62,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 2. **Apply schema and functions.** Either use CI (secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, variable `SUPABASE_PROJECT_REF`) or locally:
    ```bash
    supabase link --project-ref <ref>
-   supabase db push                                   # migrations v1 to v20, idempotent
+   supabase db push                                   # migrations v1 to v21, idempotent
    supabase functions deploy tb-manage-users
    supabase functions deploy tb-events --no-verify-jwt
    ```
@@ -73,7 +74,7 @@ Prerequisites: a free [Supabase](https://supabase.com) project, a GitHub reposit
 ## What is recorded, and for how long
 
 - **Login / logoff history for every endpoint:** PC sign-in / sign-out, lock / unlock, offline / online (detected automatically) and website login / logout, each with source and detail.
-- **Application name**, plus the **page title** for web browsers only, and the **domain** of the active tab if you install the optional extension. Never URLs, keystrokes, screenshots, file contents, clipboard, camera or microphone. Location is approximate (public IP, city level).
+- **Application name**, plus the **page title** for web browsers only, and the **domain** of the active tab if you install the optional extension. Never URLs, keystrokes, file contents, clipboard or microphone. **Screenshots and camera photos are taken only when an admin requests one, only if the workspace admin has switched On-demand capture on (off by default), and the employee sees a notice on their computer each time; every request is logged.** Location is approximate (public IP, city level).
 - **Retention is configurable per workspace, minimum 3 days.** Defaults: login / logoff history **30 days**, activity data **14 days**. Cleanup runs nightly.
 - Employee monitoring is regulated in many places (for example GDPR, India's DPDP Act). Give a written notice and get consent where the law requires it.
 

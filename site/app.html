@@ -115,6 +115,10 @@ a.btn{display:inline-block;padding:7px 12px;border-radius:6px;border:1px solid v
  <div class="bar"><input id="dq" placeholder="Search…" style="min-width:260px" oninput="drawDevices()"><select id="dattr" onchange="drawDevices()"><option value="">in all attributes</option></select>
   <select id="dfac" onchange="drawDevices()"><option value="">All facilities</option></select><span id="dg-w"></span><button class="pri sync" onclick="loadDevices()">⟳ Sync</button><button id="forceupdall" onclick="forceUpdate()">⇪ Force update all</button><span class="m" id="devupd"></span><span class="m" id="dcount"></span></div>
  <div class="card"><table><thead><tr><th>Computer</th><th>Facility</th><th>Model</th><th>Serial number</th><th>OS</th><th>CPU / RAM</th><th>Battery</th><th>Location</th><th>Wi-Fi</th><th>Agent</th><th>Updated</th><th></th></tr></thead><tbody id="dv"></tbody></table></div>
+ <div id="capbox" style="display:none"><h2>On-demand captures</h2>
+  <div class="card pad"><p class="m" style="margin-top:0">Screenshots and camera photos you requested. The employee sees a notice on their computer for every request, and each one is recorded here with who asked. Images are deleted automatically after the retention period set under Settings.</p>
+   <table><thead><tr><th>When</th><th>Computer</th><th>Type</th><th>Requested by</th><th>Status</th><th></th></tr></thead><tbody id="caplist"></tbody></table>
+   <div id="capview" style="margin-top:10px"></div></div></div>
 </section>
 
 <section id="s-fac">
@@ -187,6 +191,13 @@ a.btn{display:inline-block;padding:7px 12px;border-radius:6px;border:1px solid v
   <div class="card pad"><p class="m" style="margin-top:0">Choose which data the agents on your computers collect. Turning one off stops new data being collected on every computer within about a minute (already stored history is kept until it expires under Data retention). Computer state (online / locked / idle) is always reported. Tell your employees what is collected.</p>
    <div id="logs"></div>
    <div class="bar"><button class="pri" onclick="saveLogs()">Save</button><span class="msg" id="lgmsg"></span></div></div>
+ </div>
+ <div id="capsetbox">
+  <h2>On-demand capture</h2>
+  <div class="card pad"><p class="m" style="margin-top:0">Lets an admin or sub-admin request a screenshot or a camera photo from a computer (Devices tab). <b>Off by default.</b> Never silent: the person using the computer sees a notice for every request, and each request is logged with who made it. Employees can also turn it off on their own computer (<code>--disable capture</code>). Check your local law and give employees written notice before enabling it.</p>
+   <label style="display:block;margin:6px 0"><input type="checkbox" id="cap_s"> Allow screenshots</label>
+   <label style="display:block;margin:6px 0"><input type="checkbox" id="cap_c"> Allow camera photos</label>
+   <div class="bar"><label>Keep images <input type="number" id="cap_d" min="1" max="30" style="width:70px"> days</label><button class="pri" onclick="saveCap()">Save</button><span class="msg" id="capmsg"></span></div></div>
  </div>
  <h2>Content filter</h2>
  <div class="card pad">
@@ -421,7 +432,18 @@ function drawReport(){const e=$("remp").value,rq=$("rq").value,rows=WORK.filter(
 function exportReport(){TB.exportWork($("rf").value,$("rt").value).catch(e=>alert(e.message))}
 // ---- devices (search any attribute)
 let DEVS=[];
-async function loadDevices(){DEVS=await api("/api/devices");try{[FACS,NICKS]=await Promise.all([api("/api/facilities"),api("/api/nicks")])}catch(e){}drawDevices();stamp("devupd")}
+let CAPPOL={};
+async function loadDevices(){DEVS=await api("/api/devices");try{[FACS,NICKS]=await Promise.all([api("/api/facilities"),api("/api/nicks")])}catch(e){}
+ CAPPOL=await api("/api/capture/policy").catch(()=>({}));drawDevices();stamp("devupd");loadCaps()}
+async function reqCapture(host,kind,ev){if(ev)ev.stopPropagation();const w=kind=="camera"?"camera photo":"screenshot";
+ if(!confirm(`Request a ${w} from ${host}?\n\nThe person using the computer will see a notice, and the request is recorded with your name.`))return;
+ try{await api("/api/capture/request","POST",{host,kind});alert("Requested. It is taken on the computer's next check-in (usually within a minute); see On-demand captures below.");loadCaps();setTimeout(loadCaps,20000);setTimeout(loadCaps,50000)}catch(e){alert(e.message)}}
+const CAPST={pending:"Waiting",sent:"Taking it…",done:"Done",failed:"Failed"};
+async function loadCaps(){const box=$("capbox");if(!(CAPPOL.screenshot||CAPPOL.camera)||!canManage()){box.style.display="none";return}box.style.display="block";
+ const r=await api("/api/captures").catch(()=>[]);
+ $("caplist").innerHTML=r.map(c=>`<tr><td>${dt(c.requested_at)}</td><td>${esc(c.host)}</td><td>${c.kind=="camera"?"Camera":"Screenshot"}</td><td>${esc(c.requested_by||"")}</td><td>${esc(CAPST[c.status]||c.status)}${c.error?` <span class="m">(${esc(c.error)})</span>`:""}</td><td>${c.status=="done"?`<button onclick="viewCap(${c.id})">View</button> `:""}<button onclick="delCap(${c.id})">Delete</button></td></tr>`).join("")||'<tr><td class="m" colspan="6">No captures yet.</td></tr>'}
+async function viewCap(id){try{const c=await api("/api/capture/"+id);$("capview").innerHTML=c&&c.image?`<div class="m">${esc(c.kind)} from ${esc(c.host)}, ${dt(c.done_at)}</div><a href="data:${esc(c.mime)};base64,${c.image}" download="trackobee-${esc(c.host)}-${c.id}.jpg"><img style="max-width:100%;border:1px solid #ccc;border-radius:6px" src="data:${esc(c.mime)};base64,${c.image}"></a>`:"Not found."}catch(e){alert(e.message)}}
+async function delCap(id){if(!confirm("Delete this capture?"))return;try{await api("/api/capture/"+id,"DELETE");$("capview").innerHTML="";loadCaps()}catch(e){alert(e.message)}}
 function flat(d){const o={computer:d.host,host:d.host,facility:d.fac||"",serial:(d.info||{}).serial_number||"",nickname:NICKS[(d.info||{}).serial_number||"host:"+d.host]||"",agent_version:d.agent_version||"",updated:dt(d.updated_at)};
  const add=(src,pre)=>Object.entries(src||{}).forEach(([k,v])=>{o[pre+k]=v&&typeof v=="object"?JSON.stringify(v):String(v)});add(d.info,"");add(d.telemetry,"");add(d.location,"location_");return o}
 function devMatch(f,qs,attr){const toks=qs.trim().split(/\s+/).filter(Boolean);
@@ -437,7 +459,7 @@ function drawDevices(){const q=$("dq").value,attr=$("dattr").value,qf=$("dfac").
  const rows=flats.filter(x=>(!qf||x.d.fac==qf)&&devMatch(x.f,q,attr));
  $("dcount").textContent=rows.length==DEVS.length?`${DEVS.length} computers`:`${rows.length} of ${DEVS.length} computers`;
  $("dv").innerHTML=grouped("dg",rows.map(x=>({...x,host:x.d.host,fac:x.d.fac||"Unmapped"})),$("dg").value,11,({d})=>{const i=d.info||{},tl=d.telemetry||{},lo=d.location||{};
-  const main=`<tr style="cursor:pointer" data-h="${esc(d.host)}"><td>${esc(d.host)}${newTag(d.first_seen,"Computer")}</td><td>${ME.role!="read_only"&&d.fac!==undefined?facSelect(d.host,d.fac||"Unmapped",d.fac_src):esc(d.fac||"")}</td><td>${esc([i.manufacturer,i.model_version||i.model].filter(Boolean).join(" "))}</td><td>${esc(i.serial_number||i.board_serial||"")}</td><td>${esc(i.os||"")}</td><td>${esc([i.cpu,i.ram_gb?i.ram_gb+" GB":i.ram].filter(Boolean).join(" · "))}</td><td>${tl.battery_percent==null?"":tl.battery_percent+"%"+(tl.charging?" ⚡":"")}${i.battery_health_percent?` <span class="m">(health ${i.battery_health_percent}%)</span>`:""}</td><td>${esc([lo.city,lo.country].filter(Boolean).join(", "))}</td><td>${esc(tl.wifi_ssid||"")}</td><td>${esc(d.agent_version||"")}</td><td>${dt(d.updated_at)}</td><td>${canManage()?`<button onclick="forceUpdate('${esc(d.host)}',event)">Force update</button>`:""}</td></tr>`;
+  const main=`<tr style="cursor:pointer" data-h="${esc(d.host)}"><td>${esc(d.host)}${newTag(d.first_seen,"Computer")}</td><td>${ME.role!="read_only"&&d.fac!==undefined?facSelect(d.host,d.fac||"Unmapped",d.fac_src):esc(d.fac||"")}</td><td>${esc([i.manufacturer,i.model_version||i.model].filter(Boolean).join(" "))}</td><td>${esc(i.serial_number||i.board_serial||"")}</td><td>${esc(i.os||"")}</td><td>${esc([i.cpu,i.ram_gb?i.ram_gb+" GB":i.ram].filter(Boolean).join(" · "))}</td><td>${tl.battery_percent==null?"":tl.battery_percent+"%"+(tl.charging?" ⚡":"")}${i.battery_health_percent?` <span class="m">(health ${i.battery_health_percent}%)</span>`:""}</td><td>${esc([lo.city,lo.country].filter(Boolean).join(", "))}</td><td>${esc(tl.wifi_ssid||"")}</td><td>${esc(d.agent_version||"")}</td><td>${dt(d.updated_at)}</td><td>${canManage()?`<button onclick="forceUpdate('${esc(d.host)}',event)">Force update</button>`:""}${canManage()&&CAPPOL.screenshot?` <button onclick="reqCapture('${esc(d.host)}','screenshot',event)">Screenshot</button>`:""}${canManage()&&CAPPOL.camera?` <button onclick="reqCapture('${esc(d.host)}','camera',event)">Camera</button>`:""}</td></tr>`;
   return main+(open.has(d.host)?`<tr><td colspan="12"><pre style="margin:0;white-space:pre-wrap;font:12px ui-monospace,monospace">${esc(JSON.stringify({info:i,telemetry:tl,location:lo},null,2))}</pre></td></tr>`:"")},a=>`${a.length} computer${a.length==1?"":"s"}`)||'<tr><td class="m">No computers match.</td></tr>';
  $("dv").onclick=e=>{if(e.target.closest("select,button"))return;const r=e.target.closest("tr[data-h]");if(!r)return;const h=r.dataset.h;open.has(h)?open.delete(h):open.add(h);drawDevices()}}
 async function forceUpdate(host,ev){if(ev)ev.stopPropagation();if(!confirm(host?`Tell ${host} to check for an agent update now?`:`Tell every computer (${DEVS.length}) to check for an agent update now?`))return;
@@ -546,7 +568,7 @@ async function delUser(id){if(confirm("Delete this user?"))try{drawUsers(await a
 async function loadOrg(){ORG=await api("/api/org");$("on").value=ORG.name;$("orig").value=ORG.allowed_origins.split(",").join("\n");
  $("secrets").style.display=ORG.agent_token?"block":"none";$("retbox").style.display=ME.role=="admin"?"block":"none";
  $("at").textContent=ORG.agent_token||"";$("cs").textContent=ORG.crm_secret||"";$("ak").textContent=ORG.api_key||"";
- $("ret_e").value=ORG.event_retention_days;$("ret_h").value=ORG.hb_retention_days;$("on").disabled=ME.role!="admin";loadLogs()}
+ $("ret_e").value=ORG.event_retention_days;$("ret_h").value=ORG.hb_retention_days;$("on").disabled=ME.role!="admin";loadLogs();loadCapSet()}
 function flash(id,text,good){const b=$(id);b.textContent=text;b.className="msg "+(good?"good":"err")}
 let RLIST=[];
 async function loadRestricted(){RLIST=await api("/api/restricted").catch(()=>[]);
@@ -562,6 +584,9 @@ async function loadLogs(){const box=$("logbox");box.style.display=ME.role=="admi
  $("logs").innerHTML=LOGDEF.map(([k,t])=>`<label style="display:block;margin:6px 0"><input type="checkbox" data-k="${k}" ${p[k]===false?"":"checked"}> ${esc(t)}</label>`).join("")}
 async function saveLogs(){const policy={};document.querySelectorAll("#logs input[data-k]").forEach(c=>{policy[c.dataset.k]=c.checked});
  try{await api("/api/logpolicy","POST",{policy});flash("lgmsg","Saved. Agents pick it up on their next check-in.",1)}catch(e){flash("lgmsg",e.message)}}
+async function loadCapSet(){$("capsetbox").style.display=ME.role=="admin"?"block":"none";if(ME.role!="admin")return;
+ const p=await api("/api/capture/policy").catch(()=>({}));$("cap_s").checked=!!p.screenshot;$("cap_c").checked=!!p.camera;$("cap_d").value=p.days||7}
+async function saveCap(){try{await api("/api/capture/policy","POST",{screenshot:$("cap_s").checked,camera:$("cap_c").checked,days:+$("cap_d").value||7});flash("capmsg","Saved",1)}catch(e){flash("capmsg",e.message)}}
 async function saveRet(){try{await api("/api/retention","POST",{events:+$("ret_e").value,hb:+$("ret_h").value});flash("rmsg","Saved",1)}catch(e){flash("rmsg",e.message)}}
 async function rot(w){const warn={agent:"Installed agents stop reporting until reinstalled.",api:"Your backend must be updated with the new key.",crm:"Your backend must be updated with the new secret."}[w];
  if(!confirm("Rotate this key? "+warn))return;await api("/api/org/rotate/"+w,"POST",{});loadOrg()}

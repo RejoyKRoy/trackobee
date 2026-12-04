@@ -16,7 +16,7 @@ import base64, collections, configparser, csv, datetime, functools, glob, hashli
 import runpy, sqlite3, ssl, struct, tempfile, textwrap, traceback, uuid, xml.etree.ElementTree, zlib  # noqa: F401
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "4.9"
+VERSION = "5.0"
 
 FROZEN = getattr(sys, "frozen", False)
 OSN = platform.system()
@@ -62,7 +62,8 @@ SRV = None
 LOG_KEYS = {"sessions": "PC sign-in / sign-out and lock / unlock history", "website": "website login / logout pairing events",
             "app": "foreground application name", "title": "browser page titles", "site": "browser tab domain (extension)",
             "account": "browser account (extension)", "telemetry": "battery, uptime, memory, disk, Wi-Fi",
-            "inventory": "hardware / OS inventory", "location": "approximate IP based location"}
+            "inventory": "hardware / OS inventory", "location": "approximate IP based location",
+            "capture": "on-demand screenshot / camera photo requested by an admin (also needs the workspace admin to enable it)"}
 LOGS_FILE = os.path.join(HOME_DIR, "logs.json")
 LOGS = {k: True for k in LOG_KEYS}
 
@@ -536,6 +537,77 @@ def fetch_location():
     return None
 
 
+
+# ------------------------------------------------------------------ on-demand capture (admin request, visible to the employee)
+# Off unless the workspace admin enabled it AND the local "capture" log is on. Every capture first shows a notice on this
+# computer. Uses tools the OS already has; if none is available the request is answered with a clear error. Standard library only.
+def _notify(msg):
+    try:
+        if OSN == "Windows": subprocess.Popen(["msg", "*", "/TIME:8", msg], creationflags=0x08000000)
+        elif OSN == "Darwin": sh(["osascript", "-e", 'display notification "%s" with title "Trackobee"' % msg.replace('"', "'")], 5)
+        elif shutil.which("notify-send"): sh(["notify-send", "-u", "critical", "-t", "8000", "Trackobee", msg], 5)
+    except Exception: pass
+
+def _read_img(path):
+    try:
+        with open(path, "rb") as f: b = f.read()
+        return b if 0 < len(b) <= 2000000 else None
+    finally:
+        try: os.remove(path)
+        except Exception: pass
+
+def _grab_screenshot(out):
+    if OSN == "Windows":
+        ps = ("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen;"
+              "$bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp);"
+              "$g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $w=[Math]::Min(1600,$b.Width); $h=[int]($b.Height*$w/$b.Width);"
+              "$o=New-Object System.Drawing.Bitmap $w,$h; $g2=[System.Drawing.Graphics]::FromImage($o); $g2.DrawImage($bmp,0,0,$w,$h);"
+              "$o.Save('%s',[System.Drawing.Imaging.ImageFormat]::Jpeg)" % out)
+        sh(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], 40)
+    elif OSN == "Darwin":
+        sh(["screencapture", "-x", "-t", "jpg", out], 15); sh(["sips", "-Z", "1600", out], 15)
+    else:
+        for cmd in (["grim", out], ["gnome-screenshot", "-f", out], ["spectacle", "-b", "-n", "-o", out], ["scrot", "-o", out],
+                    ["import", "-window", "root", out], ["maim", out]):
+            if shutil.which(cmd[0]): sh(cmd, 20)
+            if os.path.exists(out) and os.path.getsize(out) > 0: break
+        if shutil.which("convert") and os.path.exists(out): sh(["convert", out, "-resize", "1600x1600>", "-quality", "70", out + ".jpg"], 20); _try(lambda: os.replace(out + ".jpg", out))
+
+def _grab_camera(out):
+    if OSN == "Linux":
+        if shutil.which("fswebcam"): sh(["fswebcam", "-q", "--no-banner", "-r", "1280x720", "--jpeg", "80", out], 25)
+        elif shutil.which("ffmpeg"): sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "v4l2", "-i", "/dev/video0", "-frames:v", "1", "-vf", "scale=1280:-1", out], 25)
+    elif OSN == "Darwin":
+        if shutil.which("imagesnap"): sh(["imagesnap", "-q", "-w", "1", out], 25)
+        elif shutil.which("ffmpeg"): sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-framerate", "30", "-i", "0", "-frames:v", "1", out], 25)
+    elif OSN == "Windows" and shutil.which("ffmpeg"):
+        name = re.search(r'"([^"]+)" \(video\)', sh(["ffmpeg", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"], 15) or "")
+        if name: sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "dshow", "-i", "video=" + name.group(1), "-frames:v", "1", out], 25)
+
+def do_capture(job):
+    """Handle one admin request {id, kind}: tell the user, capture, upload. Always answers the request (image or error)."""
+    jid, kind = job.get("id"), job.get("kind")
+    img, err = None, None
+    try:
+        if not log_on("capture"): err = "disabled on this computer"
+        else:
+            _notify("An administrator requested a %s from this computer." % ("screenshot" if kind == "screenshot" else "camera photo"))
+            time.sleep(3)                      # the person sees the notice before anything is captured
+            out = os.path.join(tempfile.gettempdir(), "tb_cap_%s.jpg" % uuid.uuid4().hex)
+            (_grab_screenshot if kind == "screenshot" else _grab_camera)(out)
+            img = _read_img(out)
+            if not img: err = "no %s tool available, or the capture failed / was too large" % ("screenshot" if kind == "screenshot" else "camera")
+    except Exception as e:
+        err = "capture error: %s" % type(e).__name__
+    try:
+        body = {"p_agent_token": AGENT_TOKEN, "p_host": HOST, "p_id": jid}
+        if img: body.update(p_mime="image/jpeg" if img[:2] == b"\xff\xd8" else "image/png", p_image=base64.b64encode(img).decode())
+        else: body["p_error"] = err
+        rq = urllib.request.Request(INGEST.replace("tb_ingest_heartbeat", "tb_agent_capture_result"), json.dumps(body).encode(),
+                                    {"Content-Type": "application/json", "apikey": APIKEY, "Authorization": "Bearer " + APIKEY})
+        urllib.request.urlopen(rq, timeout=60).read()
+    except Exception: pass
+
 # ------------------------------------------------------------------ events + heartbeat
 def event(t, user=None):
     if t in ("login", "logoff"): S["acct"] = (0, None)       # a different person may sit down next
@@ -634,6 +706,9 @@ def beat_loop():
                 if "location" in extra: S["loc_new"] = False
             save_state(last_beat=int(time.time()))
             if isinstance(r.get("logs"), dict) and r["logs"] != load_state().get("log_policy"): save_state(log_policy=r["logs"])      # admin policy
+            if INGEST and isinstance(r.get("capture"), list):
+                for job in r["capture"][:3]:
+                    if isinstance(job, dict) and job.get("kind") in ("screenshot", "camera"): threading.Thread(target=do_capture, args=(job,), daemon=True).start()
             if r.get("force_update") and check_update():     # admin asked for an immediate update check from the dashboard
                 S["restart"] = True
                 try: SRV.shutdown()
