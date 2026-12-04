@@ -126,9 +126,11 @@
       return facilities(); }
     if (p === "/api/org") {
       if (method === "POST") { ok(await sb.rpc("tb_update_org", { p_name: body.name || null, p_origins: body.allowed_origins || "" })); return { ok: true }; }
-      const o = ok(await sb.from("tb_orgs").select("name,public_id,allowed_origins,event_retention_days,hb_retention_days").limit(1).maybeSingle());
+      const o = ok(await sb.from("tb_orgs").select("name,public_id,allowed_origins,event_retention_days,hb_retention_days,lock_logs").limit(1).maybeSingle());
       const s = ok(await sb.from("tb_org_secrets").select("agent_token,crm_secret,api_key").maybeSingle());
       return { ...o, agent_token: s && s.agent_token, crm_secret: s && s.crm_secret, api_key: s && s.api_key }; }
+    if (p === "/api/lock_logs" && method === "POST")               // admin: lock out local --enable/--disable overrides workspace-wide
+      return { lock_logs: ok(await sb.rpc("tb_set_lock_logs", { p_lock: !!body.lock })) };
     if (p === "/api/logpolicy") {                                  // admin: which data streams the agents may collect (missing = on)
       if (method === "POST") return ok(await sb.rpc("tb_set_log_policy", { p_policy: body.policy || {} }));
       const o = ok(await sb.from("tb_orgs").select("log_policy").limit(1).maybeSingle()); return (o && o.log_policy) || {}; }

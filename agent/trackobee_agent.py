@@ -16,7 +16,7 @@ import base64, collections, configparser, csv, datetime, functools, glob, hashli
 import runpy, sqlite3, ssl, struct, tempfile, textwrap, traceback, uuid, xml.etree.ElementTree, zlib  # noqa: F401
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "5.0"
+VERSION = "5.1"
 
 FROZEN = getattr(sys, "frozen", False)
 OSN = platform.system()
@@ -59,6 +59,9 @@ SRV = None
 # A policy set by an admin on the dashboard arrives in the heartbeat response ("logs", saved in state.json so it also applies right after a
 # restart). It can only switch streams OFF: a stream runs only if the admin policy AND the local setting both allow it.
 # Changes are picked up within one heartbeat, no restart needed.
+# A workspace admin can also "lock" this computer (Settings > Data collection > Lock, or org.json {"lock_logs": true} for an MDM
+# install): once locked, ~/.trackobee/logs.json and --enable/--disable are ignored, so the person using the computer cannot turn any
+# stream back on or off locally. The admin / MDM policy in org.json still applies either way; only the *local* override is blocked.
 LOG_KEYS = {"sessions": "PC sign-in / sign-out and lock / unlock history", "website": "website login / logout pairing events",
             "app": "foreground application name", "title": "browser page titles", "site": "browser tab domain (extension)",
             "account": "browser account (extension)", "telemetry": "battery, uptime, memory, disk, Wi-Fi",
@@ -67,10 +70,17 @@ LOG_KEYS = {"sessions": "PC sign-in / sign-out and lock / unlock history", "webs
 LOGS_FILE = os.path.join(HOME_DIR, "logs.json")
 LOGS = {k: True for k in LOG_KEYS}
 
+def logs_locked():
+    """True once the workspace admin (dashboard) or the MDM-baked org.json has locked local overrides on this computer."""
+    if bool(_B.get("lock_logs")): return True
+    return bool(_try(lambda: load_state().get("lock_logs"), False))
+
 def load_logs():
     cfg = {k: True for k in LOG_KEYS}
-    for src in ((_B.get("logs") if isinstance(_B.get("logs"), dict) else {}), _try(lambda: json.load(open(LOGS_FILE)), {}) or {}):
-        for k, v in src.items():
+    for k, v in (_B.get("logs") if isinstance(_B.get("logs"), dict) else {}).items():
+        if k in cfg: cfg[k] = bool(v)
+    if not logs_locked():
+        for k, v in (_try(lambda: json.load(open(LOGS_FILE)), {}) or {}).items():
             if k in cfg: cfg[k] = bool(v)
     pol = _try(lambda: load_state().get("log_policy"), None)
     if isinstance(pol, dict):
@@ -81,7 +91,10 @@ def load_logs():
 def log_on(k): return LOGS.get(k, True)
 
 def set_logs(names, on):
-    """CLI: --enable/--disable name[,name...] (or 'all')."""
+    """CLI: --enable/--disable name[,name...] (or 'all'). Refused once this computer is locked by the workspace admin."""
+    if logs_locked():
+        print("This computer is centrally managed; local changes are disabled. Contact your administrator.")
+        return 1
     names = list(LOG_KEYS) if names == ["all"] else names
     bad = [n for n in names if n not in LOG_KEYS]
     if bad: print("unknown log(s): %s. valid: %s" % (", ".join(bad), ", ".join(LOG_KEYS))); return 2
@@ -93,6 +106,7 @@ def set_logs(names, on):
 
 def show_logs():
     load_logs()
+    if logs_locked(): print("locked: this computer is centrally managed; --enable/--disable are disabled.")
     for k, d in LOG_KEYS.items(): print("%-10s %-4s %s" % (k, "ON" if LOGS[k] else "OFF", d))
 
 
@@ -706,6 +720,7 @@ def beat_loop():
                 if "location" in extra: S["loc_new"] = False
             save_state(last_beat=int(time.time()))
             if isinstance(r.get("logs"), dict) and r["logs"] != load_state().get("log_policy"): save_state(log_policy=r["logs"])      # admin policy
+            if "lock_logs" in r and bool(r["lock_logs"]) != load_state().get("lock_logs"): save_state(lock_logs=bool(r["lock_logs"]))  # admin lock
             if INGEST and isinstance(r.get("capture"), list):
                 for job in r["capture"][:3]:
                     if isinstance(job, dict) and job.get("kind") in ("screenshot", "camera"): threading.Thread(target=do_capture, args=(job,), daemon=True).start()

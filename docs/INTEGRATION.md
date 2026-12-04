@@ -195,6 +195,8 @@ Three layers, from broadest to narrowest. A stream runs only if **every** layer 
    ```
    For the Python form use `python3 ~/.trackobee/agent.py --logs` and so on.
 
+   **Lock (agent 5.1, schema v22).** For company-owned, company-managed computers, an admin can turn on **Lock** under *Settings → Data collection*. Once locked, layer 3 is ignored workspace-wide: `--enable` / `--disable` refuse to change anything on any computer in the workspace, and `~/.trackobee/logs.json` is no longer read, so the only thing deciding what is collected is the admin policy (layer 1) and the organization default (layer 2). The same effect can be baked into a managed install with `"lock_logs": true` in `org.json`. Tell your employees what is collected either way (*Settings → Data collection*'s own notice), and check your local law before relying on this for personal (BYOD) devices.
+
 ### Browser extension (real websites)
 
 The standard agent shows the application and, for browsers, the page title. To see the real **domain** (for example `mail.google.com`) install the **with extension** build: *Install & API → Download for Windows / Linux + extension*. The standard installer is unchanged and stays lightweight; it never talks to the extension.
@@ -598,6 +600,7 @@ Newest first. Agent versions are in `agent/trackobee_agent.py` (`VERSION`); data
 
 | Release | What changed |
 |---|---|
+| **Schema v22, agent 5.1** | **Lock**: *Settings → Data collection → Lock* makes the workspace's admin policy the only say on what is collected — local `--enable` / `--disable` and `~/.trackobee/logs.json` are ignored once it is on. For company-managed computers. |
 | **Schema v20** | **Licensing**: 10-day trial for new workspaces, per-PC and unlimited licences recorded by the platform owner, trial banner and Settings → Licence, owner-console licence editor. Existing workspaces are grandfathered as Unlimited. Fail-open. See section 16. |
 | **Schema v19, dashboard** | Fix: page titles, websites, applications and activity were empty for most employees once an organization produced more than 1000 rows in the chosen range (the API returns at most 1000 rows per request and the dashboard did not page). The dashboard now fetches every page; v19 gives those lists a stable order. |
 | **Agent 4.9** | A second self-update no longer falls back to the bundled code in packaged binaries. |
